@@ -127,6 +127,9 @@ src/
 - Lunar-Reaktionen nach dem KQM Lunar Reaction Guide: Talentteile, die als Lunar-Bloom/-Charged/-Crystallize zählen
   (z. B. Nefers Shades, Laumas Hold-Skill, Columbina), mit eigenem EM-Bonus 6·EM/(EM+2000), ohne DEF und ohne normalen DMG-Bonus;
   Lunar-Charged/-Crystallize-Reaktion für den stärksten Beitragenden (60 %)
+- Stellar-Glimmer-Reaktionen nach dem KQM Stellar Reaction Guide: Stellar-Conduct-Treffer (×1–2 je nach Treffern im
+  Polestar Field) und Stellar-Swirl-Treffer (Sandrone, Odette, Anastasya, Danica, Vesna, Mitya, Cryo-Traveler, Qiqi …),
+  Stellar-Swirl-Reaktion (Anemo-Treffer 0,75, Vortex 2/3), Polestar-Field-Buffs und „Stellar Jubilee“-Basisboni
 - Team aus 4 Charakteren: Resonanz, Team-Effekte von Sets/Waffen, Support-Buffs mit Werten aus den lunaris-Talentdaten
 - Rotation & DPS: eigene Aktionen oder eine der ~1.500 KQM-Beispielrotationen
 

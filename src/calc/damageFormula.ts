@@ -182,8 +182,10 @@ export interface TransformativeDef {
   canCrit?: boolean;
   /** Formel für den EM-Bonus */
   em: "transformative" | "lunar";
-  /** weight of the (single) contributor for lunar reactions (KQM: highest contributor counts 60 %) */
+  /** weight of the (single) contributor for lunar/stellar reactions (KQM: highest contributor counts 60 %) */
   weight?: number;
+  /** which special bonuses apply (default: key) – e.g. all three Stellar Swirl hits use "stellarswirl" */
+  bonusType?: SpecialDmgType;
   note?: string;
 }
 
@@ -208,6 +210,39 @@ export const TRANSFORMATIVE: TransformativeDef[] = [
     note: "KQM: 3 × level multiplier × (1 + base bonus) × (1 + 6·EM/(EM+2000) + bonus), can crit. Shown for this character as the highest contributor (60 %); other contributors add 30 % / 5 % / 5 % of their own value.",
   },
   {
+    key: "stellarswirl_anemo",
+    label: "Stellar Swirl – Anemo hit",
+    coef: 0.75,
+    weight: 0.6,
+    element: "anemo",
+    canCrit: true,
+    em: "lunar",
+    bonusType: "stellarswirl",
+    note: "KQM Stellar Glimmer Guide: initial Anemo hit, 0.75 × level multiplier. Needs a Stellar linchpin (e.g. Sandrone, Odette, Vesna, Anastasya, Cryo Traveler). Shown as the highest contributor (60 %).",
+  },
+  {
+    key: "stellarswirl_vortex1",
+    label: "Stellar Swirl – Vortex Lv. 1",
+    coef: 2,
+    weight: 0.6,
+    element: "cryo",
+    canCrit: true,
+    em: "lunar",
+    bonusType: "stellarswirl",
+    note: "Cryo explosion of a level 1 Stellar Vortex (2 × level multiplier). Shown as the highest contributor (60 %).",
+  },
+  {
+    key: "stellarswirl_vortex2",
+    label: "Stellar Swirl – Vortex Lv. 2",
+    coef: 3,
+    weight: 0.6,
+    element: "cryo",
+    canCrit: true,
+    em: "lunar",
+    bonusType: "stellarswirl",
+    note: "Cryo explosion of a level 2 Stellar Vortex (2+ triggers, 3 × level multiplier). Shown as the highest contributor (60 %).",
+  },
+  {
     key: "lunarcrystallize",
     label: "Lunar-Crystallize (reaction)",
     coef: 1.6,
@@ -219,43 +254,74 @@ export const TRANSFORMATIVE: TransformativeDef[] = [
   },
 ];
 
-// ---------- Direct Lunar damage (talents that are "considered Lunar-… DMG") ----------
+// ---------- Special damage: Lunar and Stellar Glimmer (KQM Lunar / Stellar Reaction Guides) ----------
+// Talent hits that are "considered Lunar-… / Stellar-… DMG" use their own formula:
+// (Stat × Multiplier × typeMult × (1 + Base DMG Bonus) × (1 + 6·EM/(EM+2000) + Reaction Bonus) + Additive)
+//   × CRIT × RES × (1 + Elevation)   – no DEF multiplier, no regular DMG Bonus.
 
-export type LunarType = "lunarbloom" | "lunarcharged" | "lunarcrystallize";
+export type SpecialDmgType = "lunarbloom" | "lunarcharged" | "lunarcrystallize" | "stellarconduct" | "stellarswirl";
+export type SpecialFamily = "lunar" | "stellar";
 
-export const LUNAR: Record<LunarType, { label: string; short: string; mult: number; element: Element }> = {
-  lunarbloom: { label: "Lunar-Bloom", short: "LB", mult: 1, element: "dendro" },
-  lunarcharged: { label: "Lunar-Charged", short: "LC", mult: 3, element: "electro" },
-  lunarcrystallize: { label: "Lunar-Crystallize", short: "LCr", mult: 1.6, element: "geo" },
+export const SPECIAL_DMG: Record<SpecialDmgType, { label: string; short: string; family: SpecialFamily; mult: number; elements: Element[] }> = {
+  lunarbloom: { label: "Lunar-Bloom", short: "LB", family: "lunar", mult: 1, elements: ["dendro"] },
+  lunarcharged: { label: "Lunar-Charged", short: "LC", family: "lunar", mult: 3, elements: ["electro"] },
+  lunarcrystallize: { label: "Lunar-Crystallize", short: "LCr", family: "lunar", mult: 1.6, elements: ["geo"] },
+  // multiplied by the Polestar Field reaction multiplier (1–2), see polestarMultiplier
+  stellarconduct: { label: "Stellar-Conduct", short: "SC", family: "stellar", mult: 1, elements: ["cryo", "electro"] },
+  stellarswirl: { label: "Stellar Swirl", short: "SSw", family: "stellar", mult: 1, elements: ["anemo", "cryo"] },
 };
 
-/** Lunar bonuses: reaction bonus (own + "all lunar"), base DMG bonus, flat additive DMG, elevation. */
-function lunarBonuses(s: Stats, type: LunarType) {
+/** Element of a special hit: fixed for Lunar, Cryo/Electro or Anemo/Cryo for Stellar (first candidate that fits). */
+export function specialElement(type: SpecialDmgType, ...candidates: (Element | undefined)[]): Element {
+  const els = SPECIAL_DMG[type].elements;
+  return candidates.find((c): c is Element => !!c && els.includes(c)) ?? els[0];
+}
+
+/** All "type:element" choices for selects, e.g. "stellarconduct:electro". */
+export const SPECIAL_CHOICES: { value: string; type: SpecialDmgType; element: Element; label: string }[] = (Object.keys(SPECIAL_DMG) as SpecialDmgType[]).flatMap(
+  (type) =>
+    SPECIAL_DMG[type].elements.map((element) => ({
+      value: `${type}:${element}`,
+      type,
+      element,
+      label: SPECIAL_DMG[type].elements.length > 1 ? `${SPECIAL_DMG[type].label} (${element[0].toUpperCase() + element.slice(1)})` : SPECIAL_DMG[type].label,
+    })),
+);
+
+/** Polestar Field: 0 recorded Cryo/Electro hits → ×1, then 1.45 + 0.05 per further hit, max ×2 at 12 hits. */
+export function polestarMultiplier(hits: number): number {
+  const h = Math.max(0, Math.min(12, Math.round(hits)));
+  return h === 0 ? 1 : 1.4 + 0.05 * h;
+}
+
+/** Bonuses for one type: own keys plus the family-wide keys (lunar_… / stellar_…). */
+function specialBonuses(s: Stats, type: SpecialDmgType) {
+  const f = SPECIAL_DMG[type]?.family ?? (type.startsWith("stellar") ? "stellar" : "lunar");
+  const sum = (suffix: string) => (s[`${type}${suffix}`] ?? 0) + (s[`${f}${suffix}`] ?? 0);
   return {
-    reaction: ((s[`${type}_dmg_`] ?? 0) + (s.lunar_dmg_ ?? 0)) / 100,
-    base: ((s[`${type}_base_`] ?? 0) + (s.lunar_base_ ?? 0)) / 100,
+    reaction: sum("_dmg_") / 100,
+    base: sum("_base_") / 100,
     flat: s[`${type}_dmgInc`] ?? 0,
-    elevation: ((s[`${type}_elev_`] ?? 0) + (s.lunar_elev_ ?? 0)) / 100,
+    elevation: sum("_elev_") / 100,
+    critRate: sum("_critRate_"),
+    critDmg: sum("_critDMG_"),
   };
 }
 
-export const lunarEmBonus = (em: number) => (6 * em) / (em + 2000);
+export const specialEmBonus = (em: number) => (6 * em) / (em + 2000);
 
-/**
- * KQM Lunar Reaction Guide, direct Lunar damage:
- * (Stat × Multiplier × typeMult × (1 + Base DMG Bonus) × (1 + EM Bonus + Reaction Bonus) + Additive) × CRIT × RES × (1 + Elevation)
- * No DEF multiplier and no regular DMG Bonus (goblets, Furina …).
- */
-export function directLunarDamage(hit: Hit, ctx: { stats: Stats; enemy: Enemy }, type: LunarType): DamageResult {
+export function directSpecialDamage(hit: Hit, ctx: { stats: Stats; enemy: Enemy; element?: Element }, type: SpecialDmgType): DamageResult {
   const s = ctx.stats;
-  const def = LUNAR[type];
+  const def = SPECIAL_DMG[type];
   const statVal = { atk: s.atk_total, hp: s.hp_total, def: s.def_total, eleMas: s.eleMas ?? 0 };
   const base = hit.terms.reduce((a, t) => a + t.value * statVal[t.stat], 0) + hit.flat;
-  const b = lunarBonuses(s, type);
-  const resMult = resMultiplier(enemyRes(s, ctx.enemy, def.element));
-  const nonCrit = (base * def.mult * (1 + b.base) * (1 + lunarEmBonus(s.eleMas ?? 0) + b.reaction) + b.flat) * resMult * (1 + b.elevation);
-  const critRate = Math.max(0, Math.min(100, s.critRate_ ?? 0));
-  const critDmg = s.critDMG_ ?? 0;
+  const b = specialBonuses(s, type);
+  const typeMult = type === "stellarconduct" ? polestarMultiplier(s.polestar_hits ?? 0) : def.mult;
+  const element = specialElement(type, hit.element ?? ctx.element);
+  const resMult = resMultiplier(enemyRes(s, ctx.enemy, element));
+  const nonCrit = (base * typeMult * (1 + b.base) * (1 + specialEmBonus(s.eleMas ?? 0) + b.reaction) + b.flat) * resMult * (1 + b.elevation);
+  const critRate = Math.max(0, Math.min(100, (s.critRate_ ?? 0) + b.critRate));
+  const critDmg = (s.critDMG_ ?? 0) + b.critDmg;
   return {
     nonCrit,
     crit: nonCrit * (1 + critDmg / 100),
@@ -277,7 +343,7 @@ export function transformativeDamage(def: TransformativeDef, ctx: { stats: Stats
   const flat = s[`${def.key}_dmgInc`] ?? 0;
   let nonCrit: number;
   if (def.em === "lunar") {
-    const b = lunarBonuses(s, def.key as LunarType);
+    const b = specialBonuses(s, (def.bonusType ?? def.key) as SpecialDmgType);
     nonCrit = (def.coef * lm * (1 + b.base) * (1 + emBonus + b.reaction) + b.flat) * resMult * (1 + b.elevation) * (def.weight ?? 1);
   } else {
     nonCrit = (def.coef * lm * (1 + emBonus + (s[`${def.key}_dmg_`] ?? 0) / 100) + flat) * resMult;

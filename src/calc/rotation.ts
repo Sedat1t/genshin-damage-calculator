@@ -3,7 +3,7 @@ import type { Element } from "../model/types";
 import type { TeamMember } from "./teamBuffs";
 import { constellationTalentBoost, defaultElement, talentRows, type TalentRow } from "./talentMultipliers";
 import { inputsToRows, parseKqmActions, type KqmRotation } from "../sources/kqmGuides";
-import { LUNAR, TRANSFORMATIVE, directLunarDamage, hitDamage, sumResults, transformativeDamage, type AmpReaction, type Enemy, type LunarType } from "./damageFormula";
+import { TRANSFORMATIVE, directSpecialDamage, specialElement, hitDamage, sumResults, transformativeDamage, type AmpReaction, type Enemy, type SpecialDmgType } from "./damageFormula";
 
 export interface RotationAction {
   id: string;
@@ -18,7 +18,7 @@ export interface RotationAction {
   /** Element-Überschreibung (sonst Standard) */
   element?: Element;
   /** Lunar DMG type; undefined = as detected for the talent row, "normal" = force regular damage */
-  lunar?: LunarType | "normal";
+  special?: SpecialDmgType | "normal";
   count: number;
 }
 
@@ -79,12 +79,13 @@ export function computeRotation(members: TeamMember[], rot: RotationState, enemy
     }
     const row = rowsOf(m).find((r) => r.id === a.rowId);
     if (!row) return { action: a, label: "(attack not found)", element: null, total: 0, perUse: 0, valid: false };
-    const lunarChoice = a.lunar ?? row.lunar ?? "normal";
+    const lunarChoice = a.special ?? row.special ?? "normal";
     const lunar = lunarChoice === "normal" ? undefined : lunarChoice;
-    const element = lunar ? LUNAR[lunar].element : a.element ?? defaultElement(row, m.char, m.element, "none");
+    const baseElement = a.element ?? defaultElement(row, m.char, m.element, "none");
+    const element = lunar ? specialElement(lunar, a.element, m.element, baseElement) : baseElement;
     const res = sumResults(row.hits.map((hit) =>
       lunar
-        ? directLunarDamage(hit, { stats, enemy }, lunar)
+        ? directSpecialDamage(hit, { stats, enemy, element }, lunar)
         : hitDamage(hit, { stats, charLevel: m.build.level, enemy, attackType: row.attackType, element, reaction: a.reaction }),
     ));
     return { action: a, label: row.label, element, total: res.avg * a.count, perUse: res.avg, valid: true };

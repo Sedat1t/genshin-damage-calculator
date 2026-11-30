@@ -4,8 +4,8 @@ import { ELEMENTS } from "../../model/types";
 import type { BuildState } from "../../calc/evaluateBuild";
 import { constellationTalentBoost, defaultElement, talentRows } from "../../calc/talentMultipliers";
 import {
-  AMP_LABELS, LUNAR, TRANSFORMATIVE, directLunarDamage, hitDamage, levelMultiplier, sumResults, transformativeDamage,
-  type AmpReaction, type Enemy, type LunarType,
+  AMP_LABELS, SPECIAL_CHOICES, SPECIAL_DMG, TRANSFORMATIVE, directSpecialDamage, specialElement, hitDamage, levelMultiplier, sumResults, transformativeDamage,
+  type AmpReaction, type Enemy, type SpecialDmgType,
 } from "../../calc/damageFormula";
 import { ELEMENT_COLORS, ELEMENT_LABELS } from "../../model/statKeys";
 import { hasSupportKit } from "../../calc/teamBuffs";
@@ -32,7 +32,7 @@ export function DamagePanel({
   const [infusion, setInfusion] = useState<Element | "none">("none");
   const [overrides, setOverrides] = useState<Record<string, Element>>({});
   // per row: "normal" or a Lunar type (default: detected from the talent data)
-  const [typeOverrides, setTypeOverrides] = useState<Record<string, LunarType | "normal">>({});
+  const [typeOverrides, setTypeOverrides] = useState<Record<string, SpecialDmgType | "normal">>({});
   const [swirlEl, setSwirlEl] = useState<Element>("pyro");
 
   const boost = constellationTalentBoost(char, build.constellation);
@@ -44,12 +44,13 @@ export function DamagePanel({
   const rows = useMemo(() => talentRows(char, levels), [char, levels.normal, levels.skill, levels.burst]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const computed = rows.map((row) => {
-    const chosen = typeOverrides[row.id] ?? row.lunar ?? "normal";
+    const chosen = typeOverrides[row.id] ?? row.special ?? "normal";
     const lunar = chosen === "normal" ? undefined : chosen;
-    const element = lunar ? LUNAR[lunar].element : overrides[row.id] ?? defaultElement(row, char, charElement, infusion);
+    const baseElement = overrides[row.id] ?? defaultElement(row, char, charElement, infusion);
+    const element = lunar ? specialElement(lunar, overrides[row.id], charElement, baseElement) : baseElement;
     const results = row.hits.map((hit) =>
       lunar
-        ? directLunarDamage(hit, { stats, enemy }, lunar)
+        ? directSpecialDamage(hit, { stats, enemy, element }, lunar)
         : hitDamage(hit, { stats, charLevel: build.level, enemy, attackType: row.attackType, element, reaction }),
     );
     return { row, element, lunar, total: sumResults(results), perHit: results };
@@ -114,26 +115,29 @@ export function DamagePanel({
                   <tr key={row.id} className={reaction !== "none" && !total.reactionApplied ? "dim" : ""}>
                     <td title={`Multiplier: ${row.raw}`}>
                       {row.label}
-                      {lunar && <small className="lunar" title={`Counts as ${LUNAR[lunar].label} DMG`}>{LUNAR[lunar].short}</small>}
+                      {lunar && <small className="lunar" title={`Counts as ${SPECIAL_DMG[lunar].label} DMG`}>{SPECIAL_DMG[lunar].short}</small>}
                       {row.hits.length > 1 && <small className="muted"> · {row.hits.length} hits</small>}
                       {row.note && <small className="hint"> · {row.note}</small>}
                       {perHit.length > 1 && <div className="muted small">{perHit.map((h) => fmt(h.avg)).join(" + ")} (avg)</div>}
                     </td>
                     <td>
                       <select className="elsel" style={{ color: ELEMENT_COLORS[element] }}
-                        value={lunar ?? element}
-                        title={lunar ? `${LUNAR[lunar].label} DMG: no DEF, no regular DMG Bonus` : undefined}
+                        value={lunar ? `${lunar}:${element}` : element}
+                        title={lunar ? `${SPECIAL_DMG[lunar].label} DMG: no DEF, no regular DMG Bonus` : undefined}
                         onChange={(e) => {
                           const v = e.target.value;
-                          if (v in LUNAR) setTypeOverrides({ ...typeOverrides, [row.id]: v as LunarType });
-                          else {
+                          const special = SPECIAL_CHOICES.find((c) => c.value === v);
+                          if (special) {
+                            setTypeOverrides({ ...typeOverrides, [row.id]: special.type });
+                            setOverrides({ ...overrides, [row.id]: special.element });
+                          } else {
                             setTypeOverrides({ ...typeOverrides, [row.id]: "normal" });
                             setOverrides({ ...overrides, [row.id]: v as Element });
                           }
                         }}>
                         {ELEMENTS.map((e) => <option key={e} value={e}>{ELEMENT_LABELS[e]}</option>)}
-                        <optgroup label="Lunar DMG">
-                          {(Object.keys(LUNAR) as LunarType[]).map((t) => <option key={t} value={t}>{LUNAR[t].label}</option>)}
+                        <optgroup label="Lunar / Stellar DMG">
+                          {SPECIAL_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                         </optgroup>
                       </select>
                     </td>
@@ -179,6 +183,14 @@ export function DamagePanel({
               <td>
                 Lunar-Bloom (reaction)
                 <Info text="The Lunar-Bloom reaction itself deals no damage – it only creates Verdant Dew. Lunar-Bloom damage comes from talent hits that count as Lunar-Bloom DMG (marked LB above), e.g. Lauma's hold Skill, Nefer's Shades, Columbina's Moondew Cleanse." />
+              </td>
+              <td className="r muted">–</td>
+              <td className="r muted">–</td>
+            </tr>
+            <tr>
+              <td>
+                Stellar-Conduct (reaction)
+                <Info text="Stellar-Conduct itself deals no damage – it creates a Polestar Field (Cryo/Electro DMG +20–40%, Physical RES −40%). Its damage comes from talent hits that count as Stellar-Conduct DMG (marked SC), multiplied by ×1–2 depending on the recorded hits. Set the hits under Build → Buffs & effects → Team buffs." />
               </td>
               <td className="r muted">–</td>
               <td className="r muted">–</td>

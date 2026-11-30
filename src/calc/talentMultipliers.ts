@@ -1,5 +1,5 @@
 import type { AttackType, CharacterData, Element } from "../model/types";
-import type { LunarType } from "./damageFormula";
+import type { SpecialDmgType } from "./damageFormula";
 
 export type ScalingStat = "atk" | "hp" | "def" | "eleMas";
 
@@ -20,8 +20,8 @@ export interface TalentRow {
   /** Hinweis, z. B. "pro Stack" – die Zeile zeigt dann den Schaden für 1 Einheit */
   note?: string;
   raw: string;
-  /** damage that counts as Lunar-Bloom/-Charged/-Crystallize DMG (own formula, see directLunarDamage) */
-  lunar?: LunarType;
+  /** damage that counts as Lunar-Bloom/-Charged/-Crystallize DMG (own formula, see directSpecialDamage) */
+  special?: SpecialDmgType;
 }
 
 /**
@@ -29,17 +29,40 @@ export interface TalentRow {
  * Sources: talent descriptions (lunaris) and the KQM guides (e.g. Nefer: "the damage dealt by the shade is
  * considered Lunar-Bloom DMG").
  */
-const LUNAR_ROWS: Record<string, { talent: TalentRow["talent"]; label: RegExp; type: LunarType }[]> = {
+const SPECIAL_ROWS: Record<string, { talent: TalentRow["talent"]; label: RegExp; type: SpecialDmgType }[]> = {
   Lauma: [{ talent: "skill", label: /^2-Hit Hold DMG$/i, type: "lunarbloom" }],
   Nefer: [{ talent: "skill", label: /^Phantasm Performance .*\(Shades\)/i, type: "lunarbloom" }],
   Columbina: [{ talent: "normal", label: /^Moondew Cleanse/i, type: "lunarbloom" }],
   Flins: [{ talent: "burst", label: /Phase|Thunderous Symphony DMG$/i, type: "lunarcharged" }],
 };
 
-export function lunarTypeOf(charName: string, talent: TalentRow["talent"], label: string): LunarType | undefined {
-  const fromLabel = label.match(/Lunar-(Bloom|Charged|Crystallize) DMG/i);
-  if (fromLabel && !/bonus|increase/i.test(label)) return `lunar${fromLabel[1].toLowerCase()}` as LunarType;
-  return LUNAR_ROWS[charName]?.find((r) => r.talent === talent && r.label.test(label))?.type;
+export function specialTypeOf(charName: string, talent: TalentRow["talent"], label: string): SpecialDmgType | undefined {
+  if (/bonus|increase/i.test(label)) return undefined;
+  const lunar = label.match(/Lunar-(Bloom|Charged|Crystallize) DMG/i);
+  if (lunar) return `lunar${lunar[1].toLowerCase()}` as SpecialDmgType;
+  if (/Stellar-Conduct\b.*DMG/i.test(label)) return "stellarconduct";
+  if (/Stellar Swirl\b.*DMG/i.test(label)) return "stellarswirl";
+  return SPECIAL_ROWS[charName]?.find((r) => r.talent === talent && r.label.test(label))?.type;
+}
+
+/**
+ * Names for "/"-alternatives in a label:
+ * "Low/High Plunge DMG"                          -> "Low Plunge DMG", "High Plunge DMG"
+ * "Coda … Stellar-Conduct/Stellar Swirl DMG"      -> "Coda … Stellar-Conduct DMG", "Coda … Stellar Swirl DMG"
+ * "1-Hit Electro DMG/Stellar-Conduct DMG"         -> "1-Hit Electro DMG", "1-Hit Stellar-Conduct DMG"
+ */
+export function altLabels(label: string, n: number): string[] {
+  const parts = label.split("/");
+  if (parts.length !== n) return Array.from({ length: n }, (_, i) => `${label} (${i + 1})`);
+  const stellar = label.match(/^(.*?)\s*(Stellar-Conduct|Stellar Swirl)\/(Stellar-Conduct|Stellar Swirl)( DMG.*)$/i);
+  if (stellar) return [`${stellar[1]} ${stellar[2]}${stellar[4]}`.trim(), `${stellar[1]} ${stellar[3]}${stellar[4]}`.trim()];
+  if (/DMG$/i.test(parts[0])) {
+    // full names on both sides: keep the leading "1-Hit" of the first part for the others
+    const lead = parts[0].match(/^(\d+-Hit)\s/)?.[1];
+    return parts.map((p, i) => (i === 0 || !lead || p.startsWith(lead) ? p : `${lead} ${p}`).trim());
+  }
+  const suffix = parts.at(-1)!.replace(/^\S+/, "");
+  return parts.map((p, i) => (i === parts.length - 1 ? p : `${p}${suffix}`).trim());
 }
 
 const STAT_WORDS: [RegExp, ScalingStat][] = [
@@ -144,16 +167,9 @@ export function talentRows(c: CharacterData, levels: { normal: number; skill: nu
 
       // "/"-Alternativen (Low/High Plunge, Clorinde-Varianten), aber nicht "/Stack" o. Ä.
       const alts = raw.split(/\/(?=\s*[\d(.-])/);
-      const labelParts = label.split("/");
+      const names = alts.length > 1 ? altLabels(label, alts.length) : [label];
       alts.forEach((alt, i) => {
-        let altLabel = label;
-        if (alts.length > 1) {
-          if (labelParts.length === alts.length) {
-            // "Low/High Plunge DMG" -> "Low Plunge DMG", "High Plunge DMG"
-            const suffix = labelParts.at(-1)!.replace(/^\S+/, "");
-            altLabel = i === alts.length - 1 ? labelParts[i] : `${labelParts[i]}${suffix}`;
-          } else altLabel = `${label} (${i + 1})`;
-        }
+        const altLabel = names[i];
         const { hits, note } = parseExpression(alt);
         if (!hits.length) return;
         rows.push({
@@ -164,7 +180,7 @@ export function talentRows(c: CharacterData, levels: { normal: number; skill: nu
           hits,
           note,
           raw: alt,
-          lunar: lunarTypeOf(c.name, talent, label),
+          special: specialTypeOf(c.name, talent, altLabel),
         });
       });
     }

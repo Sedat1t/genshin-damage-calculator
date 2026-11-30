@@ -16,6 +16,11 @@ const PATTERNS: Pattern[] = [
   // Lunar damage first, so "Lunar-Bloom DMG is increased" is not read as Bloom or general DMG
   [new RegExp(`Lunar-(Bloom|Charged|Crystallize) (?:reaction )?DMG (?:is |will be )?${INC}${NUM}%`, "i"), (_n, m) => ({ [`lunar${m[1].toLowerCase()}_dmg_`]: num(m[2]) })],
   [new RegExp(`Lunar Reaction DMG (?:is |will be )?${INC}${NUM}%`, "i"), pct("lunar_dmg_")],
+  [new RegExp(`Stellar Glimmer reaction CRIT DMG (?:is |will be )?${INC}${NUM}%`, "i"), pct("stellar_critDMG_")],
+  [new RegExp(`Stellar-Conduct and Stellar Swirl reaction DMG (?:dealt )?(?:is |will be )?${INC}${NUM}%`, "i"), multi("stellarconduct_dmg_", "stellarswirl_dmg_")],
+  [new RegExp(`Stellar Glimmer reaction DMG (?:dealt )?(?:is |will be )?${INC}${NUM}%`, "i"), pct("stellar_dmg_")],
+  [new RegExp(`Stellar-Conduct (?:reaction )?DMG (?:dealt )?(?:is |will be )?${INC}${NUM}%`, "i"), pct("stellarconduct_dmg_")],
+  [new RegExp(`Stellar Swirl (?:reaction )?DMG (?:dealt )?(?:is |will be )?${INC}${NUM}%`, "i"), pct("stellarswirl_dmg_")],
   [new RegExp(`(?<!-)\\b(Bloom|Hyperbloom|Burgeon) DMG (?:is |will be )?${INC}${NUM}%`, "i"), (_n, m) => ({ [`${m[1].toLowerCase()}_dmg_`]: num(m[2]) })],
   [new RegExp(`Elemental Burst CRIT Rate (?:by |\\+)${NUM}%`, "i"), pct("burst_critRate_")],
   [new RegExp(`Elemental Skill CRIT Rate (?:by |\\+)${NUM}%`, "i"), pct("skill_critRate_")],
@@ -112,12 +117,12 @@ const SET_4PC: Record<string, SetEffectBuilder> = {
     on("4b", "After Skill: Pyro DMG +7.5% per stack", { pyro_dmg_: 7.5 }, true, { maxStacks: 3 }),
   ],
   ThunderingFury: () => [
-    on("4", "Overloaded/Electro-Charged/Superconduct/Hyperbloom +40%, Aggravate +20%, Lunar-Charged +20%", {
-      overloaded_dmg_: 40, electrocharged_dmg_: 40, superconduct_dmg_: 40, hyperbloom_dmg_: 40, aggravate_dmg_: 20, lunarcharged_dmg_: 20,
+    on("4", "Overloaded/Electro-Charged/Superconduct/Hyperbloom +40%, Aggravate +20%, Lunar-Charged/Stellar-Conduct +20%", {
+      overloaded_dmg_: 40, electrocharged_dmg_: 40, superconduct_dmg_: 40, hyperbloom_dmg_: 40, aggravate_dmg_: 20, lunarcharged_dmg_: 20, stellarconduct_dmg_: 20,
     }),
   ],
   ViridescentVenerer: () => [
-    on("4a", "Swirl DMG +60%", { swirl_dmg_: 60 }),
+    on("4a", "Swirl DMG +60%, Stellar Swirl +20%", { swirl_dmg_: 60, stellarswirl_dmg_: 20 }),
     on("4b", "Swirl: enemy RES −40% (Pyro/Hydro/Electro/Cryo)", {
       pyro_res_: 40, hydro_res_: 40, electro_res_: 40, cryo_res_: 40,
     }, false, { team: true }),
@@ -191,6 +196,19 @@ const SET_4PC: Record<string, SetEffectBuilder> = {
   AubadeOfMorningstarAndMoon: () => [
     on("4a", "Off-field: Lunar Reaction DMG +20%", { lunar_dmg_: 20 }, true),
     on("4b", "Moonsign Ascendant Gleam: further +40%", { lunar_dmg_: 40 }, true),
+  ],
+  DisenchantmentInDeepShadow: () => [
+    on("4a", "Superconduct +80%, Stellar-Conduct +40%", { superconduct_dmg_: 80, stellarconduct_dmg_: 40 }),
+    on("4b", "Vs. Superconduct/Stellar-Conduct-affected enemies: CRIT Rate +16%", { critRate_: 16 }, true),
+  ],
+  ScarletProof: () => [on("4", "After Stellar Swirl: CRIT Rate +16%, Stellar Swirl +40%", { critRate_: 16, stellarswirl_dmg_: 40 }, true)],
+  HeartOfTheFurnace: () => [
+    on("4a", "After a Stellar Glimmer reaction: ATK +12%", { atk_: 12 }, true),
+    on("4b", "Party Stellar Glimmer reaction DMG +50%", { stellar_dmg_: 50 }, true, { team: true }),
+  ],
+  EpochalAdvent: () => [
+    on("4a", "Undying Radiance: Cryo CRIT Rate +20% (applied to all hits)", { critRate_: 20 }, true),
+    on("4b", "Additional +20% CRIT Rate for Stellar Glimmer DMG", { stellar_critRate_: 20 }, true),
   ],
   Lavawalker: () => [on("4", "Vs. enemies affected by Pyro: DMG +35%", { all_dmg_: 35 }, false)],
   Thundersoother: () => [on("4", "Vs. enemies affected by Electro: DMG +35%", { all_dmg_: 35 }, false)],

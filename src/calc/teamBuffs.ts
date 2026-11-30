@@ -60,6 +60,48 @@ function resonanceEffects(elements: Element[]): TeamEffect[] {
   return out;
 }
 
+// ---------- Stellar Glimmer: Polestar Field (KQM Stellar Glimmer Reaction Guide) ----------
+
+/** Characters whose "Stellar Jubilee" passive turns Superconduct into Stellar-Conduct (creates a Polestar Field). */
+const STELLAR_CONDUCT_LINCHPINS = ["Sandrone", "Odette", "Anastasya", "Danica", "Mitya"];
+
+function isConductLinchpin(c: CharacterData) {
+  return STELLAR_CONDUCT_LINCHPINS.includes(c.name) || (c.name === "Traveler" && lunarisElement(c.element) === "cryo");
+}
+
+function polestarEffects(members: CharacterData[]): TeamEffect[] {
+  if (!members.some(isConductLinchpin)) return [];
+  const make = (id: string, e: Omit<TeamEffect, "id" | "source" | "sourceName" | "stateOwner" | "stateKey">): TeamEffect => ({
+    ...e, id: `polestar:${id}`, source: "polestar", sourceName: "Polestar Field (Stellar-Conduct)", stateOwner: "team", stateKey: `polestar:${id}`,
+  });
+  return [
+    make("field", { label: "Field active: Cryo/Electro DMG +20%, enemy Physical RES −40%", stats: { cryo_dmg_: 20, electro_dmg_: 20, physical_res_: 40 }, defaultOn: true }),
+    make("hits", {
+      label: "Recorded Cryo/Electro hits (raise Stellar-Conduct ×1.45–2 and DMG bonus up to 40%)",
+      stats: { polestar_hits: 1 }, defaultOn: false, maxStacks: 12,
+    }),
+    make("hitbonus", {
+      label: "Extra Cryo/Electro DMG from recorded hits (+9% at 1 hit … +20% at 12)",
+      stats: {}, defaultOn: true,
+      dynamic: (t) => {
+        const h = Math.max(0, Math.min(12, t.polestar_hits ?? 0));
+        const extra = h > 0 ? 8 + h : 0;
+        return { cryo_dmg_: extra, electro_dmg_: extra };
+      },
+    }),
+  ];
+}
+
+/** "Stellar Jubilee": base DMG bonus for the party, based on the linchpin's ATK or EM (capped). */
+function jubileeBase(c: SupportCtx, types: ("stellarconduct" | "stellarswirl")[], perPoint: number, per: number, cap: number, stat: "atk_total" | "eleMas", label: string): SupportEffect[] {
+  const value = Math.min(cap, ((c.ownerStats[stat] ?? 0) / per) * perPoint);
+  return [{
+    key: "jubilee", includeSelf: true, defaultOn: true,
+    stats: Object.fromEntries(types.map((t) => [`${t}_base_`, value])),
+    label: `Stellar Jubilee: ${label} Base DMG +${value.toFixed(1)}% (max ${cap}%)`,
+  }];
+}
+
 // ---------- Support-Buffs (Talent-Werte aus den lunaris-Daten) ----------
 
 interface SupportCtx {
@@ -193,6 +235,26 @@ const SUPPORTS: Record<string, (c: SupportCtx) => SupportEffect[]> = {
     const bonus = pct(c.mv("burst", /Lunar Reaction DMG Bonus/i), 40);
     return [{ key: "q", includeSelf: true, defaultOn: true, stats: { lunar_dmg_: bonus }, label: `Burst (Lunar Domain): Lunar Reaction DMG +${bonus}%` }];
   },
+  Sandrone: (c) => jubileeBase(c, ["stellarconduct", "stellarswirl"], 0.7, 100, 14, "atk_total", "Stellar-Conduct/Stellar Swirl"),
+  Odette: (c): SupportEffect[] => [
+    ...jubileeBase(c, ["stellarconduct", "stellarswirl"], 0.7, 100, 14, "atk_total", "Stellar-Conduct/Stellar Swirl"),
+    {
+      key: "q", includeSelf: true, defaultOn: true, stats: { stellar_dmg_: pct(c.mv("burst", /Stellar Glimmer Reaction DMG Bonus/i), 50) },
+      label: `Burst: Stellar Glimmer reaction DMG +${pct(c.mv("burst", /Stellar Glimmer Reaction DMG Bonus/i), 50)}%`,
+    },
+  ],
+  Anastasya: (c): SupportEffect[] => [
+    ...jubileeBase(c, ["stellarconduct", "stellarswirl"], 0.7, 100, 14, "atk_total", "Stellar-Conduct/Stellar Swirl"),
+    {
+      key: "q", includeSelf: true, defaultOn: true, stats: { stellar_dmg_: pct(c.mv("burst", /Stellar Glimmer Reaction DMG Increase/i), 30) },
+      label: `Burst: Stellar Glimmer reaction DMG +${pct(c.mv("burst", /Stellar Glimmer Reaction DMG Increase/i), 30)}%`,
+    },
+  ],
+  Danica: (c) => jubileeBase(c, ["stellarconduct"], 0.7, 100, 14, "atk_total", "Stellar-Conduct"),
+  Vesna: (c) => jubileeBase(c, ["stellarswirl"], 0.7, 100, 14, "atk_total", "Stellar Swirl"),
+  Mitya: (c) => jubileeBase(c, ["stellarconduct"], 0.028, 1, 14, "eleMas", "Stellar-Conduct"),
+  Traveler: (c) =>
+    lunarisElement(c.owner.element) === "cryo" ? jubileeBase(c, ["stellarconduct", "stellarswirl"], 0.35, 100, 7, "atk_total", "Stellar-Conduct/Stellar Swirl") : [],
   Nahida: () => [{
     key: "q", includeSelf: true, defaultOn: true, stats: {}, label: "Shrine of Maya: EM + 25% of the highest party EM (max 250)",
     // Wert wird in evaluateTeam aus der höchsten Team-EM berechnet
@@ -215,6 +277,7 @@ function makeMv(char: CharacterData, build: BuildState) {
 }
 
 export function hasSupportKit(c: CharacterData) {
+  if (c.name === "Traveler") return lunarisElement(c.element) === "cryo";
   return c.name in SUPPORTS;
 }
 
@@ -238,7 +301,7 @@ export function evaluateTeam(
     .filter(Boolean) as { slot: number; char: CharacterData; build: BuildState; element: Element; own: BuildResult }[];
 
   const elements = base.map((m) => m.element);
-  const resonance = resonanceEffects(elements);
+  const resonance = [...resonanceEffects(elements), ...polestarEffects(base.map((m) => m.char))];
   const maxEm = Math.max(0, ...base.map((m) => m.own.stats.eleMas ?? 0));
 
   return base.map((recv) => {

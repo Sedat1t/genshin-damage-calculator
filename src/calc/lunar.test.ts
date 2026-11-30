@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import type { CharacterData } from "../model/types";
-import { DEFAULT_ENEMY, TRANSFORMATIVE, directLunarDamage, levelMultiplier, transformativeDamage } from "./damageFormula";
+import { DEFAULT_ENEMY, TRANSFORMATIVE, directSpecialDamage, levelMultiplier, transformativeDamage } from "./damageFormula";
 import { talentRows } from "./talentMultipliers";
 import { parseStatText } from "./setAndWeaponEffects";
 
@@ -13,16 +13,16 @@ describe("Lunar damage (KQM Lunar Reaction Guide)", () => {
     const hit = { terms: [{ stat: "eleMas" as const, value: 1 }], flat: 0 };
     const stats = { atk_total: 0, hp_total: 0, def_total: 0, eleMas: 1000, critRate_: 0, critDMG_: 0 };
     // 1000 × (1 + 2) × 0.9 = 2700
-    expect(directLunarDamage(hit, { stats, enemy: DEFAULT_ENEMY }, "lunarbloom").nonCrit).toBeCloseTo(2700);
+    expect(directSpecialDamage(hit, { stats, enemy: DEFAULT_ENEMY }, "lunarbloom").nonCrit).toBeCloseTo(2700);
     // flat bonus (Lauma's Pale Hymn) and reaction bonus
     const buffed = { ...stats, lunarbloom_dmgInc: 1000, lunar_dmg_: 100 };
     // (1000 × (1 + 2 + 1) + 1000) × 0.9 = 4500
-    expect(directLunarDamage(hit, { stats: buffed, enemy: DEFAULT_ENEMY }, "lunarbloom").nonCrit).toBeCloseTo(4500);
+    expect(directSpecialDamage(hit, { stats: buffed, enemy: DEFAULT_ENEMY }, "lunarbloom").nonCrit).toBeCloseTo(4500);
     // regular DMG bonus must not count
-    expect(directLunarDamage(hit, { stats: { ...stats, all_dmg_: 100, dendro_dmg_: 50 }, enemy: DEFAULT_ENEMY }, "lunarbloom").nonCrit).toBeCloseTo(2700);
+    expect(directSpecialDamage(hit, { stats: { ...stats, all_dmg_: 100, dendro_dmg_: 50 }, enemy: DEFAULT_ENEMY }, "lunarbloom").nonCrit).toBeCloseTo(2700);
     // Lunar-Charged ×3, Lunar-Crystallize ×1.6
-    expect(directLunarDamage(hit, { stats, enemy: DEFAULT_ENEMY }, "lunarcharged").nonCrit).toBeCloseTo(8100);
-    expect(directLunarDamage(hit, { stats, enemy: DEFAULT_ENEMY }, "lunarcrystallize").nonCrit).toBeCloseTo(4320);
+    expect(directSpecialDamage(hit, { stats, enemy: DEFAULT_ENEMY }, "lunarcharged").nonCrit).toBeCloseTo(8100);
+    expect(directSpecialDamage(hit, { stats, enemy: DEFAULT_ENEMY }, "lunarcrystallize").nonCrit).toBeCloseTo(4320);
   });
 
   it("reaction Lunar-Charged: 3 × level mult × … × 60 % for the highest contributor", () => {
@@ -38,13 +38,13 @@ describe("Lunar damage (KQM Lunar Reaction Guide)", () => {
   });
 
   it("detects talent parts that count as Lunar DMG", () => {
-    expect(rows("Lauma").find((r) => r.label === "2-Hit Hold DMG")?.lunar).toBe("lunarbloom");
-    expect(rows("Lauma").find((r) => r.label === "Press DMG")?.lunar).toBeUndefined();
-    expect(rows("Nefer").filter((r) => r.lunar === "lunarbloom").map((r) => r.label).every((l) => /Shades/.test(l))).toBe(true);
-    expect(rows("Nefer").some((r) => r.lunar === "lunarbloom")).toBe(true);
-    expect(rows("Columbina").find((r) => /Moondew/.test(r.label))?.lunar).toBe("lunarbloom");
-    expect(rows("Columbina").find((r) => /Lunar-Crystallize/.test(r.label))?.lunar).toBe("lunarcrystallize");
-    expect(rows("Flins").find((r) => /Final Phase/.test(r.label))?.lunar).toBe("lunarcharged");
+    expect(rows("Lauma").find((r) => r.label === "2-Hit Hold DMG")?.special).toBe("lunarbloom");
+    expect(rows("Lauma").find((r) => r.label === "Press DMG")?.special).toBeUndefined();
+    expect(rows("Nefer").filter((r) => r.special === "lunarbloom").map((r) => r.label).every((l) => /Shades/.test(l))).toBe(true);
+    expect(rows("Nefer").some((r) => r.special === "lunarbloom")).toBe(true);
+    expect(rows("Columbina").find((r) => /Moondew/.test(r.label))?.special).toBe("lunarbloom");
+    expect(rows("Columbina").find((r) => /Lunar-Crystallize/.test(r.label))?.special).toBe("lunarcrystallize");
+    expect(rows("Flins").find((r) => /Final Phase/.test(r.label))?.special).toBe("lunarcharged");
   });
 
   it("reads Lunar bonuses from weapon/set texts", () => {
