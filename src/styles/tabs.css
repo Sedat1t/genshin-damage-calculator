@@ -1,0 +1,20 @@
+/* Main tabs, sub-tabs, sticky header and the 3-column layout */
+.topbar { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--border); margin-bottom: 12px; align-items: center; }
+.topbar .tabs { flex-wrap: wrap; }
+.topbar .tabs button { padding: 7px 14px; border-radius: 8px; }
+.topinfo { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.topinfo button { color: var(--muted); }
+.subtabs { border-bottom: 1px solid var(--border); padding-bottom: 0; gap: 2px; }
+.subtabs button { border-radius: 8px 8px 0 0; border-bottom: none; padding: 7px 14px; }
+.subtabs button.active { background: var(--panel); }
+.count { background: #3d3520; color: var(--accent); border-radius: 999px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
+.layout { grid-template-columns: 240px minmax(0, 1fr) 280px; }
+.layout.no-right { grid-template-columns: 240px minmax(0, 1fr); }
+@media (max-width: 1200px) { .layout, .layout.no-right { grid-template-columns: 220px minmax(0, 1fr); } }
+@media (max-width: 800px) { .layout, .layout.no-right { grid-template-columns: 1fr; } }
+.col-right { position: sticky; top: 70px; align-self: start; max-height: calc(100vh - 80px); overflow: auto; }
+.block { width: 100%; }
+.buffgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+.buffgrid > section { margin: 0; }
+.col-main > .panel.build:first-child { padding-bottom: 8px; }
+code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; }

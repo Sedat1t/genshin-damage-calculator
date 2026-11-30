@@ -1,0 +1,148 @@
+import { useMemo, useState } from "react";
+import type { CharacterData, Element, Stats } from "../../model/types";
+import { ELEMENTS } from "../../model/types";
+import type { BuildState } from "../../calc/evaluateBuild";
+import { constellationTalentBoost, defaultElement, talentRows } from "../../calc/talentMultipliers";
+import {
+  AMP_LABELS, TRANSFORMATIVE, hitDamage, levelMultiplier, sumResults, transformativeDamage,
+  type AmpReaction, type Enemy,
+} from "../../calc/damageFormula";
+import { ELEMENT_COLORS, ELEMENT_LABELS } from "../../model/statKeys";
+
+const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+
+const TALENT_LABELS = { normal: "Normal Attack", skill: "Elemental Skill", burst: "Elemental Burst" } as const;
+
+export function DamagePanel({
+  char,
+  build,
+  stats,
+  enemy,
+  charElement,
+}: {
+  char: CharacterData;
+  build: BuildState;
+  stats: Stats;
+  enemy: Enemy;
+  charElement: Element;
+}) {
+  const [reaction, setReaction] = useState<AmpReaction>("none");
+  const [infusion, setInfusion] = useState<Element | "none">("none");
+  const [overrides, setOverrides] = useState<Record<string, Element>>({});
+  const [swirlEl, setSwirlEl] = useState<Element>("pyro");
+
+  const boost = constellationTalentBoost(char, build.constellation);
+  const levels = {
+    normal: build.talents.normal + boost.normal,
+    skill: build.talents.skill + boost.skill,
+    burst: build.talents.burst + boost.burst,
+  };
+  const rows = useMemo(() => talentRows(char, levels), [char, levels.normal, levels.skill, levels.burst]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const computed = rows.map((row) => {
+    const element = overrides[row.id] ?? defaultElement(row, char, charElement, infusion);
+    const results = row.hits.map((hit) =>
+      hitDamage(hit, { stats, charLevel: build.level, enemy, attackType: row.attackType, element, reaction }),
+    );
+    return { row, element, total: sumResults(results), perHit: results };
+  });
+
+  const lm = levelMultiplier(build.level);
+
+  return (
+    <section className="panel results">
+      <h2>Damage per attack <span className="muted small">vs. {enemy.name ?? "custom enemy"} (Lv. {enemy.level})</span></h2>
+      <div className="controls">
+        <label>
+          Reaction
+          <select value={reaction} onChange={(e) => setReaction(e.target.value as AmpReaction)}>
+            {Object.entries(AMP_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </label>
+        <label>
+          Infusion (normal attacks)
+          <select value={infusion} onChange={(e) => setInfusion(e.target.value as Element | "none")}>
+            <option value="none">None</option>
+            {ELEMENTS.filter((e) => e !== "physical").map((e) => <option key={e} value={e}>{ELEMENT_LABELS[e]}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {(["normal", "skill", "burst"] as const).map((t) => {
+        const list = computed.filter((c) => c.row.talent === t);
+        if (!list.length) return null;
+        return (
+          <div key={t} className="talent">
+            <h3>
+              {TALENT_LABELS[t]} <span className="muted">· {char.skills[t]?.name} · Lv. {levels[t]}</span>
+            </h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Attack</th>
+                  <th>Element</th>
+                  <th className="r">Non-crit</th>
+                  <th className="r">Crit</th>
+                  <th className="r">Average</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map(({ row, element, total, perHit }) => (
+                  <tr key={row.id} className={reaction !== "none" && !total.reactionApplied ? "dim" : ""}>
+                    <td title={`Multiplikator: ${row.raw}`}>
+                      {row.label}
+                      {row.hits.length > 1 && <small className="muted"> · {row.hits.length} hits</small>}
+                      {row.note && <small className="hint"> · {row.note}</small>}
+                      {perHit.length > 1 && <div className="muted small">{perHit.map((h) => fmt(h.avg)).join(" + ")} (avg)</div>}
+                    </td>
+                    <td>
+                      <select className="elsel" style={{ color: ELEMENT_COLORS[element] }} value={element}
+                        onChange={(e) => setOverrides({ ...overrides, [row.id]: e.target.value as Element })}>
+                        {ELEMENTS.map((e) => <option key={e} value={e}>{ELEMENT_LABELS[e]}</option>)}
+                      </select>
+                    </td>
+                    <td className="r">{fmt(total.nonCrit)}</td>
+                    <td className="r">{fmt(total.crit)}</td>
+                    <td className="r strong">{fmt(total.avg)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+
+      <div className="talent">
+        <h3>Transformative reactions</h3>
+        <label className="inline">
+          Swirl element{" "}
+          <select value={swirlEl} onChange={(e) => setSwirlEl(e.target.value as Element)}>
+            {(["pyro", "hydro", "electro", "cryo"] as Element[]).map((e) => <option key={e} value={e}>{ELEMENT_LABELS[e]}</option>)}
+          </select>
+        </label>
+        <table>
+          <thead>
+            <tr>
+              <th>Reaction</th>
+              <th className="r">Damage</th>
+              <th className="r">Average</th>
+            </tr>
+          </thead>
+          <tbody>
+            {TRANSFORMATIVE.map((d) => {
+              const r = transformativeDamage(d, { stats, charLevel: build.level, enemy, swirlElement: swirlEl });
+              return (
+                <tr key={d.key}>
+                  <td title={d.note}>{d.label}{d.note && <small className="hint"> · approximation</small>}</td>
+                  <td className="r">{fmt(r.nonCrit)}</td>
+                  <td className="r strong">{fmt(r.avg)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {lm.estimated && <p className="hint small">The reaction level multiplier above Lv. 90 is unknown; the Lv. 90 value is used.</p>}
+      </div>
+    </section>
+  );
+}

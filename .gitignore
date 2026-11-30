@@ -1,0 +1,12 @@
+node_modules
+dist
+.vite
+.tools
+*.tsbuildinfo
+.DS_Store
+
+# Imported game/guide data – regenerate with `npm run data:all`
+public/data/
+
+# Local editor/tool settings
+.claude/

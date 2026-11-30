@@ -1,0 +1,276 @@
+// Team aus bis zu 4 Charakteren: Elementresonanz, Team-Effekte und Support-Buffs
+import type { CharacterData, Effect, Element, GameData, GoodArtifact, Stats } from "../model/types";
+import type { DataIndex } from "../sources/goodFormat";
+import { evaluateBuild, withExtraEffects, type BuildResult, type BuildState, type EffectState } from "./evaluateBuild";
+import { effectValue } from "./characterStats";
+import { constellationTalentBoost } from "./talentMultipliers";
+import { lunarisElement } from "../model/statKeys";
+
+export interface TeamState {
+  /** bis zu 4 Charakter-IDs (null = leerer Platz) */
+  members: (string | null)[];
+  /** an/aus bzw. Stacks für Resonanz- und Support-Buffs */
+  effectState: EffectState;
+}
+
+export const EMPTY_TEAM: TeamState = { members: [null, null, null, null], effectState: {} };
+
+export interface TeamMember {
+  slot: number;
+  char: CharacterData;
+  build: BuildState;
+  element: Element;
+  /** finale Werte inklusive aller Team-Buffs */
+  result: BuildResult;
+  /** Buffs, die von außen kommen (Resonanz, Teammitglieder, Support-Kits) */
+  teamEffects: TeamEffect[];
+}
+
+export interface TeamEffect extends Effect {
+  /** Wer gibt den Buff (Charakter-ID), "resonance" für Elementresonanz */
+  source: string;
+  sourceName: string;
+  /** Wo der Schalter gespeichert ist: im Team oder im Build des Trägers */
+  stateOwner: "team" | string;
+  /** Schlüssel im jeweiligen effectState */
+  stateKey: string;
+}
+
+// ---------- Elementresonanz ----------
+
+function resonanceEffects(elements: Element[]): TeamEffect[] {
+  const count = (e: Element) => elements.filter((x) => x === e).length;
+  const make = (id: string, label: string, stats: Stats, defaultOn = true): TeamEffect => ({
+    id: `res:${id}`, label, stats, defaultOn, source: "resonance", sourceName: "Elemental Resonance", stateOwner: "team", stateKey: `res:${id}`,
+  });
+  const out: TeamEffect[] = [];
+  if (elements.length < 4) return out; // Resonanz nur mit vollem Team
+  if (count("pyro") >= 2) out.push(make("pyro", "Pyro Resonance: ATK +25%", { atk_: 25 }));
+  if (count("hydro") >= 2) out.push(make("hydro", "Hydro Resonance: HP +25%", { hp_: 25 }));
+  if (count("cryo") >= 2) out.push(make("cryo", "Cryo Resonance: CRIT Rate +15% (vs. Cryo-affected)", { critRate_: 15 }));
+  if (count("geo") >= 2) {
+    out.push(make("geo", "Geo Resonance: DMG +15% (while shielded)", { all_dmg_: 15 }));
+    out.push(make("geo2", "Geo Resonance: enemy Geo RES −20%", { geo_res_: 20 }, false));
+  }
+  if (count("dendro") >= 2) {
+    out.push(make("dendro", "Dendro Resonance: EM +50", { eleMas: 50 }));
+    out.push(make("dendro2", "Dendro Resonance: EM +30 (Burning/Quicken/Bloom)", { eleMas: 30 }, false));
+    out.push(make("dendro3", "Dendro Resonance: EM +20 (Aggravate/Spread/Hyperbloom/Burgeon)", { eleMas: 20 }, false));
+  }
+  return out;
+}
+
+// ---------- Support-Buffs (Talent-Werte aus den lunaris-Daten) ----------
+
+interface SupportCtx {
+  owner: CharacterData;
+  ownerBuild: BuildState;
+  ownerStats: Stats;
+  receiver: CharacterData;
+  receiverIsOwner: boolean;
+  teamElements: Element[];
+  /** Zahl aus einem Talent-Multiplikator auf dem effektiven Level des Supports, z. B. "100.8%" -> 100.8 */
+  mv: (talent: "normal" | "skill" | "burst", label: RegExp, index?: number) => number | null;
+}
+
+interface SupportEffect extends Omit<Effect, "id"> {
+  key: string;
+  includeSelf?: boolean;
+}
+
+/** Wert aus den Daten, sonst bekannter Standardwert (Talentstufe 10) */
+const pct = (v: number | null, fallback: number) => v ?? fallback;
+
+const SUPPORTS: Record<string, (c: SupportCtx) => SupportEffect[]> = {
+  Bennett: (c) => {
+    const ratio = pct(c.mv("burst", /ATK Bonus Ratio/i), 100.8) + (c.ownerBuild.constellation >= 1 ? 20 : 0);
+    const base = c.ownerStats.base_atk ?? 0;
+    return [{
+      key: "q", includeSelf: true, defaultOn: true, stats: { atk: (ratio / 100) * base },
+      label: `Burst: ATK + ${ratio.toFixed(1)}% of Bennett's base ATK (${Math.round(base)})`,
+    }];
+  },
+  Furina: (c) => {
+    const ratio = pct(c.mv("burst", /Fanfare to DMG Increase/i), 0.25);
+    const max = pct(c.mv("burst", /Maximum Fanfare/i), 300) + (c.ownerBuild.constellation >= 1 ? 100 : 0);
+    return [{
+      key: "q", includeSelf: true, defaultOn: true, stats: { all_dmg_: ratio * max },
+      label: `Burst: DMG + ${(ratio * max).toFixed(1)}% (${max} Fanfare × ${ratio}%)`,
+    }];
+  },
+  "Kaedehara Kazuha": (c) => {
+    const em = c.ownerStats.eleMas ?? 0;
+    const v = 0.04 * em;
+    return (["pyro", "hydro", "electro", "cryo"] as Element[]).map((e) => ({
+      key: `a4${e}`, includeSelf: true, defaultOn: e === lunarisElement(c.receiver.element),
+      stats: { [`${e}_dmg_`]: v },
+      label: `Swirl ${e[0].toUpperCase() + e.slice(1)}: +${v.toFixed(1)}% ${e[0].toUpperCase() + e.slice(1)} DMG (0.04% × ${Math.round(em)} EM)`,
+    }));
+  },
+  Zhongli: () => [{ key: "shield", includeSelf: true, defaultOn: true, stats: { res_: 20 }, label: "Jade Shield: enemy RES −20% (all elements)" }],
+  Shenhe: (c): SupportEffect[] => {
+    const ratio = pct(c.mv("skill", /^DMG Bonus/i), 82.18);
+    const atk = c.ownerStats.atk_total ?? 0;
+    const shred = pct(c.mv("burst", /RES Decrease/i), 15);
+    return [
+      { key: "e", includeSelf: true, defaultOn: true, stats: { cryo_dmgInc: (ratio / 100) * atk },
+        label: `Icy Quill: Cryo flat DMG + ${ratio}% of Shenhe's ATK (${Math.round(atk)})` },
+      { key: "q", includeSelf: true, defaultOn: true, stats: { cryo_res_: shred, physical_res_: shred },
+        label: `Burst: enemy Cryo/Physical RES −${shred}%` },
+    ];
+  },
+  "Yun Jin": (c) => {
+    const ratio = pct(c.mv("burst", /DMG Increase/i), 57.89);
+    const def = c.ownerStats.def_total ?? 0;
+    return [{ key: "q", includeSelf: true, defaultOn: true, stats: { normal_dmgInc: (ratio / 100) * def },
+      label: `Burst: Normal Attack flat DMG + ${ratio}% of Yun Jin's DEF (${Math.round(def)})` }];
+  },
+  Faruzan: (c): SupportEffect[] => {
+    const bonus = pct(c.mv("burst", /Anemo DMG Bonus/i), 32.4);
+    const shred = pct(c.mv("burst", /Anemo RES Decrease/i), 30);
+    return [
+      { key: "q1", includeSelf: true, defaultOn: true, stats: { anemo_dmg_: bonus }, label: `Burst: Anemo DMG +${bonus}%` },
+      { key: "q2", includeSelf: true, defaultOn: true, stats: { anemo_res_: shred }, label: `Burst: enemy Anemo RES −${shred}%` },
+    ];
+  },
+  Mona: (c) => {
+    const bonus = pct(c.mv("burst", /^DMG Bonus/i), 60);
+    return [{ key: "omen", includeSelf: true, defaultOn: false, stats: { all_dmg_: bonus }, label: `Omen: DMG +${bonus}% (short window)` }];
+  },
+  "Kujou Sara": (c) => {
+    const ratio = pct(c.mv("skill", /ATK Bonus Ratio/i), 77.33);
+    const base = c.ownerStats.base_atk ?? 0;
+    return [{ key: "e", includeSelf: false, defaultOn: true, stats: { atk: (ratio / 100) * base },
+      label: `Tengu Juurai: ATK + ${ratio}% of Sara's base ATK (${Math.round(base)})` }];
+  },
+  Xilonen: (c) => {
+    const shred = pct(c.mv("skill", /Elemental RES Decrease/i), 36);
+    const els = new Set<Element>(["geo", ...c.teamElements.filter((e) => ["pyro", "hydro", "electro", "cryo"].includes(e))]);
+    return [{ key: "e", includeSelf: true, defaultOn: true, stats: Object.fromEntries([...els].map((e) => [`${e}_res_`, shred])),
+      label: `Source Samples: enemy RES −${shred}% (${[...els].join(", ")})` }];
+  },
+  Citlali: () => [{ key: "a1", includeSelf: true, defaultOn: false, stats: { pyro_res_: 20, hydro_res_: 20 },
+    label: "After Frozen/Melt: enemy Pyro/Hydro RES −20%" }],
+  "Raiden Shogun": (c) => {
+    const per = pct(c.mv("skill", /Elemental Burst DMG Bonus/i), 0.3);
+    const energy = Number(c.receiver.skills.burst?.multipliers["Energy Cost"]?.[0] ?? 0) || 0;
+    return [{ key: "e", includeSelf: true, defaultOn: true, stats: { burst_dmg_: per * energy },
+      label: `Eye of Stormy Judgment: Burst DMG +${(per * energy).toFixed(1)}% (${per}% × ${energy} Energy)` }];
+  },
+  Gorou: (c) => {
+    const def = pct(c.mv("skill", /DEF Increase/i), 371);
+    return [{ key: "e", includeSelf: true, defaultOn: true, stats: { def }, label: `Skill: DEF +${def}` }];
+  },
+  Sucrose: (c): SupportEffect[] => {
+    const em = c.ownerStats.eleMas ?? 0;
+    return [
+      { key: "a4", includeSelf: false, defaultOn: true, stats: { eleMas: 0.2 * em }, label: `EM + 20% of Sucrose's EM (${Math.round(0.2 * em)})` },
+      { key: "a1", includeSelf: false, defaultOn: false, stats: { eleMas: 50 }, label: "Swirl of matching element: EM +50" },
+    ];
+  },
+  Nahida: () => [{
+    key: "q", includeSelf: true, defaultOn: true, stats: {}, label: "Shrine of Maya: EM + 25% of the highest party EM (max 250)",
+    // Wert wird in evaluateTeam aus der höchsten Team-EM berechnet
+  }],
+};
+
+/** Liest einen Zahlenwert aus einem Talent-Multiplikator. */
+function makeMv(char: CharacterData, build: BuildState) {
+  const boost = constellationTalentBoost(char, build.constellation);
+  return (talent: "normal" | "skill" | "burst", label: RegExp, index = 0): number | null => {
+    const sk = char.skills[talent];
+    if (!sk) return null;
+    const entry = Object.entries(sk.multipliers).find(([k]) => label.test(k));
+    if (!entry) return null;
+    const lvl = Math.max(1, Math.min(15, build.talents[talent] + boost[talent]));
+    const raw = entry[1][lvl - 1] ?? entry[1].at(-1) ?? "";
+    const nums = raw.match(/-?[\d.]+/g);
+    return nums ? Number(nums[index] ?? nums[0]) : null;
+  };
+}
+
+export function hasSupportKit(c: CharacterData) {
+  return c.name in SUPPORTS;
+}
+
+// ---------- Auswertung ----------
+
+export function evaluateTeam(
+  team: TeamState,
+  builds: Record<string, BuildState>,
+  defaultBuild: (c: CharacterData) => BuildState,
+  data: GameData,
+  index: DataIndex,
+  artifactsById: Map<string, GoodArtifact>,
+): TeamMember[] {
+  const base = team.members
+    .map((id, slot) => {
+      const char = id ? data.characters.find((c) => c.id === id) : undefined;
+      if (!char) return null;
+      const build = builds[char.id] ?? defaultBuild(char);
+      return { slot, char, build, element: lunarisElement(char.element), own: evaluateBuild(build, char, data, index, artifactsById) };
+    })
+    .filter(Boolean) as { slot: number; char: CharacterData; build: BuildState; element: Element; own: BuildResult }[];
+
+  const elements = base.map((m) => m.element);
+  const resonance = resonanceEffects(elements);
+  const maxEm = Math.max(0, ...base.map((m) => m.own.stats.eleMas ?? 0));
+
+  return base.map((recv) => {
+    const teamEffects: TeamEffect[] = [...resonance];
+
+    for (const owner of base) {
+      const isSelf = owner.char.id === recv.char.id;
+      // Team-Effekte aus Sets/Waffen der anderen (beim Träger sind sie schon eigene Effekte)
+      if (!isSelf) {
+        for (const e of owner.own.effects.filter((x) => x.team)) {
+          teamEffects.push({
+            ...e,
+            id: `mate:${owner.char.id}:${e.id}`,
+            source: owner.char.id,
+            sourceName: owner.char.name,
+            stateOwner: owner.char.id,
+            stateKey: e.id,
+            defaultOn: effectValue(e, owner.build.effectState) > 0,
+            maxStacks: e.maxStacks,
+          });
+        }
+      }
+      // Support-Kits
+      const kit = SUPPORTS[owner.char.name];
+      if (kit) {
+        const ctx: SupportCtx = {
+          owner: owner.char, ownerBuild: owner.build, ownerStats: owner.own.stats, receiver: recv.char,
+          receiverIsOwner: isSelf, teamElements: elements, mv: makeMv(owner.char, owner.build),
+        };
+        for (const se of kit(ctx)) {
+          if (isSelf && !se.includeSelf) continue;
+          let stats = se.stats;
+          if (owner.char.name === "Nahida") stats = { eleMas: Math.min(250, 0.25 * maxEm) };
+          const key = `kit:${owner.char.id}:${se.key}`;
+          teamEffects.push({
+            ...se, stats, id: key, source: owner.char.id, sourceName: owner.char.name, stateOwner: "team", stateKey: key,
+            label: `${owner.char.name}: ${se.label}`,
+          });
+        }
+      }
+    }
+
+    // Zustand der Team-Effekte zusammensuchen
+    const extraState: EffectState = {};
+    for (const te of teamEffects) {
+      const st = te.stateOwner === "team" ? team.effectState : (builds[te.stateOwner] ?? base.find((b) => b.char.id === te.stateOwner)?.build)?.effectState ?? {};
+      const v = st[te.stateKey];
+      extraState[te.id] = v === undefined ? (te.defaultOn ? te.maxStacks ?? 1 : 0) : v;
+    }
+    const result = withExtraEffects(recv.own, recv.build, teamEffects, extraState);
+    return { slot: recv.slot, char: recv.char, build: recv.build, element: recv.element, result, teamEffects };
+  });
+}
+
+export function teamEffectValue(te: TeamEffect, team: TeamState, builds: Record<string, BuildState>): number {
+  const st = te.stateOwner === "team" ? team.effectState : builds[te.stateOwner]?.effectState ?? {};
+  const v = st[te.stateKey];
+  return v === undefined ? (te.defaultOn ? te.maxStacks ?? 1 : 0) : v;
+}
+

@@ -1,0 +1,22 @@
+/* Filter chips, character list, weapon picker, artifact filters */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.chip { padding: 2px 8px; font-size: 12px; background: transparent; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+.chip.active { background: var(--panel2); border-color: var(--accent); color: var(--accent); }
+button.small { font-size: 12px; padding: 2px 8px; }
+.picker input[type="search"] { width: 100%; }
+.charbtn small { font-size: 10px; }
+.r5 { color: #e6b350; }
+.r4 { color: #b98bf1; }
+.weaponpicker { display: flex; flex-direction: column; gap: 6px; }
+.weaponcur { display: flex; align-items: center; gap: 8px; text-align: left; background: var(--panel2); }
+.weaponcur img, .weaponrow img { width: 36px; height: 36px; }
+.weaponlist { border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--panel); }
+.weaponlist input[type="search"] { width: 100%; }
+.weaponlist ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 320px; overflow: auto; }
+.weaponrow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: transparent; border-color: transparent; padding: 3px 6px; }
+.weaponrow.active { background: var(--panel2); border-color: var(--accent); }
+.weaponrow .wname { flex: 1; display: flex; flex-direction: column; }
+.weaponrow .wstats { text-align: right; color: var(--muted); font-size: 11px; }
+.artfilters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 4px; }
+.artfilters .chips { margin: 0; }
+.artfilters .check { margin: 0; }

@@ -1,0 +1,220 @@
+import type { AttackType, Element, Stats } from "../model/types";
+import type { Hit } from "./talentMultipliers";
+
+/** Level-Multiplikator für Reaktionen (Charakterlevel 1–90, Spieldaten). */
+const LEVEL_MULT = [
+  17.165606, 18.535048, 19.904854, 21.274902, 22.6454, 24.649612, 26.640642, 28.868587, 31.36768, 34.143345,
+  37.201, 40.66, 44.446667, 48.56352, 53.74848, 59.081898, 64.420044, 69.72446, 75.12314, 80.58478,
+  86.11203, 91.70374, 97.24463, 102.812645, 108.40956, 113.20169, 118.102905, 122.97932, 129.72733, 136.29291,
+  142.67085, 149.02902, 155.41699, 161.8255, 169.10631, 176.51808, 184.07274, 191.70952, 199.55692, 207.38205,
+  215.3989, 224.16566, 233.50217, 243.35057, 256.06308, 268.5435, 281.52606, 295.01364, 309.0672, 323.6016,
+  336.75754, 350.5303, 364.4827, 378.61917, 398.6004, 416.39825, 434.387, 452.95105, 472.60623, 492.8849,
+  513.56854, 539.1032, 565.51056, 592.53876, 624.4434, 651.47015, 679.4968, 707.79407, 736.67145, 765.64026,
+  794.7734, 824.67737, 851.1578, 877.74207, 914.2291, 946.74677, 979.4114, 1011.223, 1044.7917, 1077.4437,
+  1109.9976, 1142.9766, 1176.3695, 1210.1844, 1253.8357, 1288.9528, 1325.4841, 1363.4569, 1405.0974, 1446.8535,
+];
+
+/** Für Level > 90 sind die Werte unbekannt; wir verwenden den Wert von Lv. 90. */
+export function levelMultiplier(level: number): { value: number; estimated: boolean } {
+  const l = Math.max(1, Math.round(level));
+  return { value: LEVEL_MULT[Math.min(l, 90) - 1], estimated: l > 90 };
+}
+
+export interface Enemy {
+  level: number;
+  /** Resistenz in % pro Element (fehlt ein Element: 10 %) */
+  res: Partial<Record<Element, number>>;
+  /** Tatsächliche DEF; Standard 5·Level+500 */
+  def?: number;
+  /** Lunaris-Gegner-ID (leer = eigener Gegner) */
+  monsterId?: string;
+  name?: string;
+  /** HP für die gewählte Spielerzahl */
+  hp?: number;
+  players?: number;
+}
+
+export const DEFAULT_ENEMY: Enemy = {
+  level: 100,
+  res: { physical: 10, anemo: 10, geo: 10, electro: 10, dendro: 10, hydro: 10, pyro: 10, cryo: 10 },
+};
+
+export function enemyDef(e: Enemy): number {
+  return e.def ?? 5 * e.level + 500;
+}
+
+export type AmpReaction = "none" | "vaporize" | "melt" | "aggravate" | "spread";
+
+export const AMP_LABELS: Record<AmpReaction, string> = {
+  none: "None",
+  vaporize: "Vaporize",
+  melt: "Melt",
+  aggravate: "Aggravate",
+  spread: "Spread",
+};
+
+export function resMultiplier(resPct: number): number {
+  const r = resPct / 100;
+  if (r < 0) return 1 - r / 2;
+  if (r < 0.75) return 1 - r;
+  return 1 / (4 * r + 1);
+}
+
+/** enemyDef = tatsächliche DEF des Gegners (bei Standardgegnern 5·Level+500). */
+export function defMultiplier(charLevel: number, enemyDefValue: number, defRedPct: number, defIgnorePct: number): number {
+  const k = (1 - Math.min(defRedPct, 90) / 100) * (1 - Math.min(defIgnorePct, 100) / 100);
+  return (charLevel + 100) / (charLevel + 100 + (enemyDefValue / 5) * k);
+}
+
+export function enemyRes(stats: Stats, enemy: Enemy, element: Element): number {
+  return (enemy.res[element] ?? 10) - (stats.res_ ?? 0) - (stats[`${element}_res_`] ?? 0);
+}
+
+/** Verstärkende Reaktion: Multiplikator, falls das Element passt, sonst null. */
+export function ampMultiplier(reaction: AmpReaction, element: Element, em: number, stats: Stats): number | null {
+  const emBonus = (2.78 * em) / (em + 1400);
+  if (reaction === "vaporize") {
+    const base = element === "hydro" ? 2 : element === "pyro" ? 1.5 : null;
+    return base && base * (1 + emBonus + (stats.vaporize_dmg_ ?? 0) / 100);
+  }
+  if (reaction === "melt") {
+    const base = element === "pyro" ? 2 : element === "cryo" ? 1.5 : null;
+    return base && base * (1 + emBonus + (stats.melt_dmg_ ?? 0) / 100);
+  }
+  return null;
+}
+
+/** Zusätzlicher Basisschaden durch Verschärfen/Ausbreiten, falls das Element passt. */
+export function catalyzeBonus(reaction: AmpReaction, element: Element, em: number, charLevel: number, stats: Stats): number | null {
+  const lm = levelMultiplier(charLevel).value;
+  const emBonus = (5 * em) / (em + 1200);
+  if (reaction === "aggravate" && element === "electro") return 1.15 * lm * (1 + emBonus + (stats.aggravate_dmg_ ?? 0) / 100);
+  if (reaction === "spread" && element === "dendro") return 1.25 * lm * (1 + emBonus + (stats.spread_dmg_ ?? 0) / 100);
+  return null;
+}
+
+export interface DamageResult {
+  nonCrit: number;
+  crit: number;
+  avg: number;
+  critRate: number;
+  critDmg: number;
+  reactionApplied: boolean;
+}
+
+export interface HitContext {
+  stats: Stats; // finale Stats
+  charLevel: number;
+  enemy: Enemy;
+  attackType: AttackType;
+  element: Element;
+  reaction: AmpReaction;
+}
+
+/** Berechnet den Schaden eines einzelnen Treffers nach der Standard-Schadensformel. */
+export function hitDamage(hit: Hit, ctx: HitContext): DamageResult {
+  const s = ctx.stats;
+  const element = hit.element ?? ctx.element;
+  const statVal = { atk: s.atk_total, hp: s.hp_total, def: s.def_total, eleMas: s.eleMas ?? 0 };
+  // Base DMG Multiplier (KQM): multiplies only the talent scaling, before flat additions.
+  // Examples: Xingqiu C4 (Skill ×1.5), Yoimiya Niwabi Fire-Dance, Wanderer Hanega (Normal Attacks).
+  const baseMult = 1 + ((s.all_baseMult_ ?? 0) + (s[`${ctx.attackType}_baseMult_`] ?? 0)) / 100;
+  let base = hit.terms.reduce((a, t) => a + t.value * statVal[t.stat], 0) * baseMult + hit.flat;
+  base += (s.all_dmgInc ?? 0) + (s[`${ctx.attackType}_dmgInc`] ?? 0) + (s[`${element}_dmgInc`] ?? 0);
+
+  const em = s.eleMas ?? 0;
+  const cat = catalyzeBonus(ctx.reaction, element, em, ctx.charLevel, s);
+  if (cat !== null) base += cat;
+
+  const dmgBonus =
+    (s.all_dmg_ ?? 0) +
+    (s[`${element}_dmg_`] ?? 0) +
+    (element !== "physical" ? s.elemental_dmg_ ?? 0 : 0) +
+    (s[`${ctx.attackType}_dmg_`] ?? 0);
+
+  const defMult = defMultiplier(ctx.charLevel, enemyDef(ctx.enemy), s.def_red_ ?? 0, s.def_ignore_ ?? 0);
+  const resMult = resMultiplier(enemyRes(s, ctx.enemy, element));
+  const amp = ampMultiplier(ctx.reaction, element, em, s);
+
+  const nonCrit = base * (1 + dmgBonus / 100) * defMult * resMult * (amp ?? 1);
+  const critRate = Math.max(0, Math.min(100, (s.critRate_ ?? 0) + (s[`${ctx.attackType}_critRate_`] ?? 0)));
+  const critDmg = s.critDMG_ ?? 0;
+  const crit = nonCrit * (1 + critDmg / 100);
+  return {
+    nonCrit,
+    crit,
+    avg: nonCrit * (1 + (critRate / 100) * (critDmg / 100)),
+    critRate,
+    critDmg,
+    reactionApplied: amp !== null || cat !== null,
+  };
+}
+
+export function sumResults(results: DamageResult[]): DamageResult {
+  return results.reduce(
+    (a, r) => ({
+      nonCrit: a.nonCrit + r.nonCrit,
+      crit: a.crit + r.crit,
+      avg: a.avg + r.avg,
+      critRate: r.critRate,
+      critDmg: r.critDmg,
+      reactionApplied: a.reactionApplied || r.reactionApplied,
+    }),
+    { nonCrit: 0, crit: 0, avg: 0, critRate: 0, critDmg: 0, reactionApplied: false },
+  );
+}
+
+// ---------- Transformative Reaktionen ----------
+
+export interface TransformativeDef {
+  key: string;
+  label: string;
+  coef: number;
+  /** Element, dessen Resistenz zählt; "swirl" = gewähltes Wirbel-Element */
+  element: Element | "swirl";
+  canCrit?: boolean;
+  /** Formel für den EM-Bonus */
+  em: "transformative" | "lunar";
+  note?: string;
+}
+
+export const TRANSFORMATIVE: TransformativeDef[] = [
+  { key: "overloaded", label: "Overloaded", coef: 2.75, element: "pyro", em: "transformative" },
+  { key: "superconduct", label: "Superconduct", coef: 1.5, element: "cryo", em: "transformative" },
+  { key: "electrocharged", label: "Electro-Charged (per tick)", coef: 2.0, element: "electro", em: "transformative" },
+  { key: "shattered", label: "Shatter", coef: 3.0, element: "physical", em: "transformative" },
+  { key: "swirl", label: "Swirl", coef: 0.6, element: "swirl", em: "transformative" },
+  { key: "burning", label: "Burning (per tick)", coef: 0.25, element: "pyro", em: "transformative" },
+  { key: "bloom", label: "Bloom", coef: 2.0, element: "dendro", em: "transformative" },
+  { key: "hyperbloom", label: "Hyperbloom", coef: 3.0, element: "dendro", em: "transformative" },
+  { key: "burgeon", label: "Burgeon", coef: 3.0, element: "dendro", em: "transformative" },
+  {
+    key: "lunarcharged",
+    label: "Lunar-Charged",
+    coef: 1.8,
+    element: "electro",
+    canCrit: true,
+    em: "lunar",
+    note: "Approximation: base 1.8 × level multiplier, EM bonus 6·EM/(EM+2000), can crit.",
+  },
+];
+
+export function transformativeDamage(def: TransformativeDef, ctx: { stats: Stats; charLevel: number; enemy: Enemy; swirlElement: Element }): DamageResult {
+  const s = ctx.stats;
+  const em = s.eleMas ?? 0;
+  const emBonus = def.em === "lunar" ? (6 * em) / (em + 2000) : (16 * em) / (em + 2000);
+  const lm = levelMultiplier(ctx.charLevel).value;
+  const element = def.element === "swirl" ? ctx.swirlElement : def.element;
+  const resMult = resMultiplier(enemyRes(s, ctx.enemy, element));
+  const nonCrit = def.coef * lm * (1 + emBonus + (s[`${def.key}_dmg_`] ?? 0) / 100) * resMult;
+  const critRate = def.canCrit ? Math.max(0, Math.min(100, s.critRate_ ?? 0)) : 0;
+  const critDmg = def.canCrit ? s.critDMG_ ?? 0 : 0;
+  return {
+    nonCrit,
+    crit: nonCrit * (1 + critDmg / 100),
+    avg: nonCrit * (1 + (critRate / 100) * (critDmg / 100)),
+    critRate,
+    critDmg,
+    reactionApplied: true,
+  };
+}

@@ -1,0 +1,42 @@
+/* KQM guide links, sample rotations and build recommendations */
+.guidelinks { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+a { color: #8fb8ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.teamslot .guide { font-size: 11px; }
+.kqm { background: var(--panel2); border-radius: 8px; padding: 8px 10px; margin: 10px 0; }
+.kqm h3 { margin-top: 0; }
+.kqm select { flex: 1; min-width: 0; }
+.kqmtext { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.kqmtext code { white-space: normal; line-height: 1.5; }
+
+.guidelinks { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+a { color: #8fb8ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.teamslot .guide { font-size: 11px; }
+.kqm { background: var(--panel2); border-radius: 8px; padding: 8px 10px; margin: 10px 0; }
+.kqm h3 { margin-top: 0; }
+.kqm select { flex: 1; min-width: 0; }
+.kqmtext { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.kqmtext code { white-space: normal; line-height: 1.5; }
+.teamslot .guide { font-size: 11px; line-height: 1; padding: 2px 4px; border-radius: 4px; color: var(--muted); }
+.teamslot .guide:hover { color: #8fb8ff; background: var(--panel); text-decoration: none; }
+.guidelinks { font-size: 11px; gap: 8px; }
+
+.kqmpanel h3 { margin-top: 12px; }
+.kqmgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 20px; }
+.kqmgrid h3 { margin-top: 4px; }
+table.mini td { padding: 3px 6px; font-size: 12px; }
+td.cap { text-transform: capitalize; color: var(--muted); }
+.okc { color: var(--ok); }
+.warnc { color: var(--err); font-size: 12px; }
+.subprio { margin: 2px 0; font-size: 13px; }
+.kqmprio { color: #c9a35a; margin-top: 2px; }
+.kqmrank { color: #c9a35a; font-size: 10px; }
+ol.ranked { margin: 4px 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+ol.ranked li.current { background: var(--panel2); border-radius: 6px; outline: 1px solid var(--accent); padding: 2px 6px; }
+ol.ranked p { margin: 2px 0 0; }
+.rankhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.equips { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.equips button { display: inline-flex; align-items: center; gap: 4px; }
+.equips button.active { border-color: var(--accent); color: var(--accent); }
+.equips img { width: 20px; height: 20px; }
