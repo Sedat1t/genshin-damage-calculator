@@ -310,12 +310,13 @@ function specialBonuses(s: Stats, type: SpecialDmgType) {
 
 export const specialEmBonus = (em: number) => (6 * em) / (em + 2000);
 
-export function directSpecialDamage(hit: Hit, ctx: { stats: Stats; enemy: Enemy; element?: Element }, type: SpecialDmgType): DamageResult {
+export function directSpecialDamage(hit: Hit, ctx: { stats: Stats; enemy: Enemy; element?: Element; extraBonus?: number }, type: SpecialDmgType): DamageResult {
   const s = ctx.stats;
   const def = SPECIAL_DMG[type];
   const statVal = { atk: s.atk_total, hp: s.hp_total, def: s.def_total, eleMas: s.eleMas ?? 0 };
   const base = hit.terms.reduce((a, t) => a + t.value * statVal[t.stat], 0) + hit.flat;
   const b = specialBonuses(s, type);
+  b.reaction += (ctx.extraBonus ?? 0) / 100;
   const typeMult = type === "stellarconduct" ? polestarMultiplier(s.polestar_hits ?? 0) : def.mult;
   const element = specialElement(type, hit.element ?? ctx.element);
   const resMult = resMultiplier(enemyRes(s, ctx.enemy, element));

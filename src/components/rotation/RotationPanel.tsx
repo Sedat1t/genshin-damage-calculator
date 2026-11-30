@@ -9,7 +9,7 @@ import { Info } from "../common/Info";
 import { ELEMENT_COLORS, ELEMENT_LABELS } from "../../model/statKeys";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
-const TALENT_SHORT = { normal: "N", skill: "E", burst: "Q" } as const;
+const TALENT_SHORT = { normal: "N", skill: "E", burst: "Q", passive: "P" } as const;
 
 export function RotationPanel({
   members,

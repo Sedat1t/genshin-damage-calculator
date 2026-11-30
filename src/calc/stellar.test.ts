@@ -66,3 +66,44 @@ describe("Stellar Glimmer (KQM Stellar Reaction Guide)", () => {
     expect(team[0].result.stats.stellar_dmg_).toBeGreaterThan(0);
   });
 });
+
+describe("Passive talents with Lunar / Stellar hits", () => {
+  const passive = (n: string) => rows(byName(n)).filter((r) => r.talent === "passive");
+
+  it("Yae Miko: 50% ATK and 200% ATK Electro, Stellar-Conduct", () => {
+    const p = passive("Yae Miko");
+    expect(p.map((r) => [r.hits[0].terms[0].value, r.hits[0].element, r.special])).toEqual([
+      [0.5, "electro", "stellarconduct"],
+      [2, "electro", "stellarconduct"],
+    ]);
+  });
+
+  it("Cyno: 3 bolts × 200% ATK", () => {
+    const [r] = passive("Cyno");
+    expect(r.hits).toHaveLength(3);
+    expect(r.hits[0].terms[0]).toEqual({ stat: "atk", value: 2 });
+    expect(r.special).toBe("stellarconduct");
+  });
+
+  it("Mizuki: 1,000% EM Anemo as Stellar Swirl; Ineffa: 65% ATK Lunar-Charged", () => {
+    const [m] = passive("Yumemizuki Mizuki");
+    expect(m.hits[0].terms[0]).toEqual({ stat: "eleMas", value: 10 });
+    expect([m.hits[0].element, m.special]).toEqual(["anemo", "stellarswirl"]);
+    const [i] = passive("Ineffa");
+    expect([i.hits[0].terms[0].value, i.special]).toEqual([0.65, "lunarcharged"]);
+  });
+
+  it("Wriothesley: 3rd/5th strike and Vaulting Fist as Stellar-Conduct with +30%", () => {
+    const p = passive("Wriothesley");
+    expect(p).toHaveLength(3);
+    expect(p.every((r) => r.special === "stellarconduct" && r.bonus === 30)).toBe(true);
+    const hit = { stats: { atk_total: 1000, hp_total: 0, def_total: 0, eleMas: 0, critRate_: 0, critDMG_: 0 }, enemy: DEFAULT_ENEMY };
+    const without = directSpecialDamage(p[0].hits[0], hit, "stellarconduct").nonCrit;
+    const withBonus = directSpecialDamage(p[0].hits[0], { ...hit, extraBonus: 30 }, "stellarconduct").nonCrit;
+    expect(withBonus / without).toBeCloseTo(1.3);
+  });
+
+  it("characters without such passives get no passive rows", () => {
+    expect(passive("Furina")).toHaveLength(0);
+  });
+});

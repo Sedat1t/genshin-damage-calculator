@@ -14,14 +14,17 @@ export interface Hit {
 export interface TalentRow {
   id: string;
   label: string;
-  talent: "normal" | "skill" | "burst";
+  /** "passive": extra hits from passive talents (e.g. Yae Miko's Stellar-Conduct strike) */
+  talent: "normal" | "skill" | "burst" | "passive";
   attackType: AttackType;
   hits: Hit[];
   /** Hinweis, z. B. "pro Stack" – die Zeile zeigt dann den Schaden für 1 Einheit */
   note?: string;
   raw: string;
-  /** damage that counts as Lunar-Bloom/-Charged/-Crystallize DMG (own formula, see directSpecialDamage) */
+  /** damage that counts as Lunar / Stellar DMG (own formula, see directSpecialDamage) */
   special?: SpecialDmgType;
+  /** extra reaction bonus in % that only applies to this row (e.g. Wriothesley: +30% Stellar-Conduct) */
+  bonus?: number;
 }
 
 /**
@@ -185,7 +188,75 @@ export function talentRows(c: CharacterData, levels: { normal: number; skill: nu
       });
     }
   }
-  return rows;
+  return [...rows, ...passiveSpecialRows(c, rows, levels)];
+}
+
+// ---------- Passive talents that deal Lunar / Stellar damage ----------
+
+const ELEMENT_RE = /(Pyro|Hydro|Electro|Cryo|Anemo|Geo|Dendro|Physical) DMG/g;
+const SCALING_RE = /(\d[\d,]*(?:\.\d+)?)% of (?:[A-Z][\w' ]*?'s |her |his |their |its )?(ATK|Max HP|DEF|Elemental Mastery)/g;
+const SPECIAL_RE = /considered (?:as )?(Stellar-Conduct|Stellar Swirl|Lunar-Bloom|Lunar-Charged|Lunar-Crystallize)(?: reaction)? DMG/;
+const TYPE_OF: Record<string, SpecialDmgType> = {
+  "Stellar-Conduct": "stellarconduct",
+  "Stellar Swirl": "stellarswirl",
+  "Lunar-Bloom": "lunarbloom",
+  "Lunar-Charged": "lunarcharged",
+  "Lunar-Crystallize": "lunarcrystallize",
+};
+const STAT_OF: Record<string, ScalingStat> = { ATK: "atk", "Max HP": "hp", DEF: "def", "Elemental Mastery": "eleMas" };
+const lastMatch = (re: RegExp, text: string) => [...text.matchAll(re)].at(-1);
+
+/**
+ * Reads hits like "… dealing Electro DMG at 200% of his ATK. This DMG is considered Stellar-Conduct DMG."
+ * from the passive descriptions. Wriothesley's hits refer to his own attacks and are defined by hand.
+ */
+function passiveSpecialRows(c: CharacterData, talentRowsOfChar: TalentRow[], levels: { normal: number; skill: number; burst: number }): TalentRow[] {
+  const out: TalentRow[] = [];
+  c.passives.forEach((p, pi) => {
+    if (c.name === "Wriothesley") return; // handled below
+    const text = (p.description ?? "").replace(/\{LINK#[^}]*\}|\{\/LINK\}/g, "").replace(/\\n|\n/g, " ");
+    const sentences = text.split(/(?<=[.!?])\s+/);
+    sentences.forEach((sentence, si) => {
+      const m = sentence.match(SPECIAL_RE);
+      if (!m) return;
+      // the hit is described in this or the two sentences before
+      const passage = sentences.slice(Math.max(0, si - 2), si + 1).join(" ");
+      const before = passage.slice(0, passage.lastIndexOf(m[0]));
+      const scaling = lastMatch(SCALING_RE, before);
+      if (!scaling) return;
+      const element = lastMatch(ELEMENT_RE, before)?.[1]?.toLowerCase() as Element | undefined;
+      const count = Number(before.match(/\b(\d+) (?:[A-Z][\w'-]* )*?(?:Bolts?|instances|strikes|projectiles)\b/)?.[1] ?? 1);
+      const hit: Hit = { terms: [{ stat: STAT_OF[scaling[2]], value: Number(scaling[1].replace(/,/g, "")) / 100 }], flat: 0, element };
+      out.push({
+        id: `passive:${pi}:${si}`,
+        label: `${p.name}${/Radiance/.test(passage) ? " (Radiance)" : ""}`,
+        talent: "passive",
+        attackType: "skill",
+        hits: Array.from({ length: count }, () => hit),
+        raw: `${scaling[0]}${count > 1 ? ` ×${count}` : ""}`,
+        special: TYPE_OF[m[1]],
+      });
+    });
+  });
+
+  // Wriothesley: 3rd/5th enhanced Repelling Fist strike deal 60%/80% of their original Cryo DMG as Stellar-Conduct,
+  // Vaulting Fist 100%; he deals 30% more Stellar-Conduct DMG.
+  if (c.name === "Wriothesley" && c.passives.some((p) => /considered as Stellar-Conduct DMG/.test(p.description ?? ""))) {
+    const enhanceRaw = c.skills.skill?.multipliers["Enhanced Repelling Fist DMG"]?.[Math.max(1, Math.min(15, levels.skill)) - 1];
+    const enhance = Number(enhanceRaw?.match(/[\d.]+/)?.[0] ?? 100) / 100;
+    const scaled = (row: TalentRow | undefined, factor: number): Hit[] =>
+      (row?.hits ?? []).map((h) => ({ ...h, element: "cryo" as Element, terms: h.terms.map((t) => ({ ...t, value: t.value * factor })) }));
+    const find = (re: RegExp) => talentRowsOfChar.find((r) => r.talent === "normal" && re.test(r.label));
+    const parts: [string, Hit[]][] = [
+      ["Repelling Fist 3rd strike (60%)", scaled(find(/^3-Hit/), 0.6 * enhance)],
+      ["Repelling Fist 5th strike (80%)", scaled(find(/^5-Hit/), 0.8 * enhance)],
+      ["Luster: Vaulting Fist (100% of Charged Attack)", scaled(find(/^Charged Attack DMG$/), 1)],
+    ];
+    parts.forEach(([label, hits], i) => {
+      if (hits.length) out.push({ id: `passive:wrio:${i}`, label, talent: "passive", attackType: "normal", hits, raw: label, special: "stellarconduct", bonus: 30 });
+    });
+  }
+  return out;
 }
 
 /** Standard-Element eines Angriffs: Normal-/Aufgeladen/Sturz physisch (außer Katalysator, voll aufgeladene Bogenschüsse, Infusion). */

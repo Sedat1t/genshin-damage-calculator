@@ -85,7 +85,7 @@ export function computeRotation(members: TeamMember[], rot: RotationState, enemy
     const element = lunar ? specialElement(lunar, a.element, m.element, baseElement) : baseElement;
     const res = sumResults(row.hits.map((hit) =>
       lunar
-        ? directSpecialDamage(hit, { stats, enemy, element }, lunar)
+        ? directSpecialDamage(hit, { stats, enemy, element, extraBonus: row.bonus }, lunar)
         : hitDamage(hit, { stats, charLevel: m.build.level, enemy, attackType: row.attackType, element, reaction: a.reaction }),
     ));
     return { action: a, label: row.label, element, total: res.avg * a.count, perUse: res.avg, valid: true };

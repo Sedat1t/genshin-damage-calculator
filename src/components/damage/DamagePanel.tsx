@@ -13,7 +13,7 @@ import { Info } from "../common/Info";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
-const TALENT_LABELS = { normal: "Normal Attack", skill: "Elemental Skill", burst: "Elemental Burst" } as const;
+const TALENT_LABELS = { normal: "Normal Attack", skill: "Elemental Skill", burst: "Elemental Burst", passive: "Passive talents" } as const;
 
 export function DamagePanel({
   char,
@@ -50,7 +50,7 @@ export function DamagePanel({
     const element = lunar ? specialElement(lunar, overrides[row.id], charElement, baseElement) : baseElement;
     const results = row.hits.map((hit) =>
       lunar
-        ? directSpecialDamage(hit, { stats, enemy, element }, lunar)
+        ? directSpecialDamage(hit, { stats, enemy, element, extraBonus: row.bonus }, lunar)
         : hitDamage(hit, { stats, charLevel: build.level, enemy, attackType: row.attackType, element, reaction }),
     );
     return { row, element, lunar, total: sumResults(results), perHit: results };
@@ -77,20 +77,24 @@ export function DamagePanel({
         </label>
       </div>
 
-      {(["normal", "skill", "burst"] as const).map((t) => {
+      {(["normal", "skill", "burst", "passive"] as const).map((t) => {
         const list = computed.filter((c) => c.row.talent === t);
-        if (!char.skills[t]) return null;
+        const skill = t === "passive" ? null : char.skills[t];
+        const lv = t === "passive" ? 0 : levels[t];
+        if (t === "passive") {
+          if (!list.length) return null;
+        } else if (!skill) return null;
         if (!list.length) {
           // e.g. Lauma's Burst: a pure buff without own damage values
           return (
             <div key={t} className="talent">
               <h3>
-                {TALENT_LABELS[t]} <span className="muted">· {char.skills[t]?.name} · Lv. {levels[t]}</span>
+                {TALENT_LABELS[t]} <span className="muted">· {skill?.name} · Lv. {lv}</span>
               </h3>
               <p className="muted small">
                 No direct damage – this talent is a buff.{" "}
                 {hasSupportKit(char) ? "Its effect is applied under Build → Buffs & effects → Team buffs." : "Add its effect under Build → Buffs & effects → Custom buffs."}
-                <Info text={char.skills[t]!.description.replace(/\{LINK#[^}]*\}|\{\/LINK\}/g, "").slice(0, 600)} />
+                <Info text={skill!.description.replace(/\{LINK#[^}]*\}|\{\/LINK\}/g, "").slice(0, 600)} />
               </p>
             </div>
           );
@@ -98,7 +102,16 @@ export function DamagePanel({
         return (
           <div key={t} className="talent">
             <h3>
-              {TALENT_LABELS[t]} <span className="muted">· {char.skills[t]?.name} · Lv. {levels[t]}</span>
+              {t === "passive" ? (
+                <>
+                  {TALENT_LABELS[t]}
+                  <Info text="Extra hits from passive talents that count as Lunar / Stellar DMG. Most need the matching Radiance state or Moonsign and the unlocked passive." />
+                </>
+              ) : (
+                <>
+                  {TALENT_LABELS[t]} <span className="muted">· {skill?.name} · Lv. {lv}</span>
+                </>
+              )}
             </h3>
             <table>
               <thead>
