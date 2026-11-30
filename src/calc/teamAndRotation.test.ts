@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { CharacterData, GameData } from "../model/types";
 import { buildIndex, ascensionForLevel } from "../sources/goodFormat";
 import { evaluateTeam, EMPTY_TEAM } from "./teamBuffs";
-import { computeRotation, memberRows } from "./rotation";
+import { computeRotation, memberRows, migrateRotation, parseRotationText, EMPTY_ROTATION, type RotationStep } from "./rotation";
 import { DEFAULT_ENEMY, TRANSFORMATIVE, transformativeDamage } from "./damageFormula";
 import type { BuildState } from "./evaluateBuild";
 
@@ -38,17 +38,6 @@ describe("Team", () => {
   it("Furina-Buff: DMG + 300 Fanfare × Ratio", () => {
     const furinaBuff = members[0].teamEffects.find((e) => e.sourceName === "Furina")!;
     expect(furinaBuff.stats.all_dmg_).toBeGreaterThan(50);
-  });
-
-  it("Rotation summiert Schaden und DPS", () => {
-    const row = memberRows(members[0]).find((r) => r.talent === "normal")!;
-    const r = computeRotation(members, {
-      duration: 10, swirlElement: "pyro",
-      actions: [{ id: "x", slot: 0, kind: "talent", rowId: row.id, reaction: "none", count: 4 }],
-    }, { ...DEFAULT_ENEMY, hp: 1_000_000 });
-    expect(r.total).toBeCloseTo(r.actions[0].perUse * 4);
-    expect(r.dps).toBeCloseTo(r.total / 10);
-    expect(r.timeToKill).toBeCloseTo(1_000_000 / r.dps);
   });
 
   it("Alle Charaktere haben einen Aufstiegswert auf Lv. 90", () => {
@@ -91,12 +80,58 @@ describe("Team", () => {
   });
 });
 
-describe("Rotation with cast-only actions", () => {
-  it("counts as a valid action with 0 damage", () => {
-    const team = evaluateTeam({ ...EMPTY_TEAM, members: [byName("Lauma").id, null, null, null] }, {}, def, data, index, new Map());
-    const cast = memberRows(team[0]).find((r) => r.castOnly)!;
-    const r = computeRotation(team, { duration: 10, swirlElement: "pyro", actions: [{ id: "q", slot: 0, kind: "talent", rowId: cast.id, reaction: "none", count: 1 }] }, DEFAULT_ENEMY);
-    expect(r.actions[0].valid).toBe(true);
+describe("Rotation v2 (steps, timeline, buff windows, reactions, energy)", () => {
+  const team = evaluateTeam({ ...EMPTY_TEAM, members: ["Hu Tao", "Bennett", "Xingqiu", "Kaedehara Kazuha"].map((n) => byName(n).id) }, {}, def, data, index, new Map());
+  const step = (slot: number, inputs: string, extra: Partial<RotationStep> = {}): RotationStep => ({ id: `${slot}${inputs}${Math.random()}`, slot, inputs, reaction: "none", share: 100, ...extra });
+  const enemy = { ...DEFAULT_ENEMY, hp: 1_000_000 };
+
+  it("parses text into steps and estimates durations", () => {
+    const { steps, unknown } = parseRotationText("Bennett EQ > Kazuha tEP > Hu Tao E 3[N2C] Q > Nobody E", team);
+    expect(steps.map((s) => [s.slot, s.inputs])).toEqual([[1, "EQ"], [3, "tEP"], [0, "E 3[N2C] Q"]]);
+    expect(unknown).toEqual(["Nobody E"]);
+    const r = computeRotation(team, { ...EMPTY_ROTATION, steps }, enemy);
+    expect(r.computedLength).toBeGreaterThan(5);
+    expect(r.dps).toBeCloseTo(r.total / r.computedLength);
+    expect(r.timeToKill).toBeCloseTo(1_000_000 / r.dps);
+  });
+
+  it("Bennett's Burst only buffs hits inside its 12 s window", () => {
+    const inside = computeRotation(team, { ...EMPTY_ROTATION, steps: [step(1, "Q"), step(0, "N1")] }, enemy);
+    const outside = computeRotation(team, { ...EMPTY_ROTATION, steps: [step(1, "Q"), step(2, "N1", { duration: 15 }), step(0, "N1")] }, enemy);
+    const huInside = inside.steps[1].total;
+    const huOutside = outside.steps[2].total;
+    expect(inside.windows.some((w) => w.effect.sourceName === "Bennett" && w.end - w.start === 12)).toBe(true);
+    expect(huInside).toBeGreaterThan(huOutside * 1.05);
+  });
+
+  it("reaction share mixes reacted and unreacted hits", () => {
+    const run = (share: number) => computeRotation(team, { ...EMPTY_ROTATION, steps: [step(0, "E N1", { reaction: "vaporize", share })] }, enemy).total;
+    const none = run(0), half = run(50), all = run(100);
+    expect(all).toBeGreaterThan(none);
+    expect(half).toBeCloseTo((none + all) / 2, 0);
+  });
+
+  it("energy: particles from Skills, catcher on field, required ER", () => {
+    const r = computeRotation(team, { ...EMPTY_ROTATION, steps: [step(1, "EQ"), step(0, "E N1"), step(1, "E"), step(0, "Q")] }, enemy);
+    const bennett = r.energy.find((e) => e.slot === 1)!;
+    const hu = r.energy.find((e) => e.slot === 0)!;
+    expect(bennett.bursts).toBe(1);
+    expect(hu.raw).toBeGreaterThan(0); // Bennett's Pyro particles also feed Hu Tao (same element)
+    expect(bennett.requiredER).toBeGreaterThan(100);
+  });
+
+  it("cast-only Burst (Lauma) is a valid step with 0 damage", () => {
+    const t2 = evaluateTeam({ ...EMPTY_TEAM, members: [byName("Lauma").id, null, null, null] }, {}, def, data, index, new Map());
+    const r = computeRotation(t2, { ...EMPTY_ROTATION, steps: [step(0, "Q")] }, enemy);
+    expect(r.steps[0].rows[0].row.castOnly).toBe(true);
     expect(r.total).toBe(0);
+  });
+
+  it("migrates rotations from the first version", () => {
+    const m = migrateRotation({ duration: 20, swirlElement: "hydro", actions: [{ slot: 0, kind: "talent", rowId: "skill:x:0", reaction: "melt", count: 3 }, { slot: 1, kind: "transformative", reactionKey: "swirl", reaction: "none", count: 2 }] });
+    expect(m.version).toBe(2);
+    expect(m.steps[0]).toMatchObject({ slot: 0, reaction: "melt", extra: ["skill:x:0"], counts: { "skill:x:0": 3 } });
+    expect(m.reactions[0]).toMatchObject({ reactionKey: "swirl", count: 2 });
+    expect(m.lengthOverride).toBe(20);
   });
 });

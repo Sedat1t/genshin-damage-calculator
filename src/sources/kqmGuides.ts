@@ -127,7 +127,10 @@ export function inputsToRows(inputs: KqmInputs, rows: TalentRow[]): { actions: M
       for (let i = 1; i <= n; i++) add(hitRow(((i - 1) % Math.max(1, maxHit)) + 1), times, `N${n}`);
     }
   }
-  add(normal.find((r) => r.attackType === "charged" && !/stamina|spirit/i.test(r.label)), inputs.charged, "Charged Attack");
+  // "C": the main charged attack – for bows the fully-charged shot, for Neuvillette Equitable Judgment
+  const charged = normal.filter((r) => r.attackType === "charged" && !/stamina|spirit/i.test(r.label));
+  const mainCharged = charged.find((r) => /fully-charged|charge level 2|level 2 aimed|equitable judgment/i.test(r.label)) ?? charged[0];
+  add(mainCharged, inputs.charged, "Charged Attack");
   add(normal.find((r) => /high plunge/i.test(r.label)) ?? normal.find((r) => r.attackType === "plunging"), inputs.plunge, "Plunge");
 
   return { actions: [...counts.entries()].map(([rowId, count]) => ({ rowId, count })), unmapped: [...new Set(unmapped)] };

@@ -27,6 +27,8 @@ export interface CharacterData {
   skills: { normal: SkillData | null; skill: SkillData | null; burst: SkillData | null };
   passives: TextEntry[];
   constellations: TextEntry[];
+  /** particle generation of the Elemental Skill (lunaris) */
+  energy?: { source: string; particles: number; chance: number; cd: number }[];
   /** only in the newest lunaris beta version – data may still change */
   unreleased?: boolean;
 }

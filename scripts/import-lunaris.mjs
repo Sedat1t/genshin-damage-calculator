@@ -104,6 +104,13 @@ function compactChar(id, list, d) {
       burst: skill(d.skills?.elementalburst),
     },
     passives: Object.values(d.passives ?? {}).map(textOnly).filter(Boolean),
+    // particle generation of the Elemental Skill: [{ source, particles, chance (0–1), cd (s) }]
+    energy: (d.energy ?? []).map((e) => ({
+      source: e.source,
+      particles: Number(e.particles) || 0,
+      chance: (parseFloat(e.chance) || 100) / 100,
+      cd: parseFloat(e.cd) || 0,
+    })),
     constellations: Object.values(d.constellations ?? {}).map(textOnly).filter(Boolean),
   };
 }

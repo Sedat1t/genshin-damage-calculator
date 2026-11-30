@@ -131,7 +131,12 @@ src/
   Polestar Field) und Stellar-Swirl-Treffer (Sandrone, Odette, Anastasya, Danica, Vesna, Mitya, Cryo-Traveler, Qiqi …),
   Stellar-Swirl-Reaktion (Anemo-Treffer 0,75, Vortex 2/3), Polestar-Field-Buffs und „Stellar Jubilee“-Basisboni
 - Team aus 4 Charakteren: Resonanz, Team-Effekte von Sets/Waffen, Support-Buffs mit Werten aus den lunaris-Talentdaten
-- Rotation & DPS: eigene Aktionen oder eine der ~1.500 KQM-Beispielrotationen
+- Rotation & DPS nach der Methodik der KQM Theorycrafting Library:
+  - Schritte in KQM-Notation („Bennett EQ > Hu Tao E 3[N2C] Q“), als Text eintippen oder aus ~1.500 KQM-Beispielrotationen
+  - Zeitachse: Dauer pro Schritt (geschätzt, änderbar), Rotationsdauer = Summe; Timeline mit Buff-Fenstern
+  - Support-Buffs nur innerhalb ihres Fensters (Dauer aus den lunaris-Talentdaten, z. B. Bennett Q 12 s)
+  - Reaktionsanteil pro Schritt („70 % verdampft“), Trefferzahl pro Zeile für Beschwörungen/DoTs, Infusion
+  - Energie: Partikel pro Fertigkeit (lunaris), gleiches/anderes Element, auf/neben dem Feld → benötigte ER
 
 ## Bekannte Grenzen
 

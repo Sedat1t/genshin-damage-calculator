@@ -24,6 +24,8 @@ export interface TeamMember {
   result: BuildResult;
   /** Buffs, die von außen kommen (Resonanz, Teammitglieder, Support-Kits) */
   teamEffects: TeamEffect[];
+  /** current on/off/stack value of each team effect (by effect id) */
+  teamState: EffectState;
 }
 
 export interface TeamEffect extends Effect {
@@ -34,7 +36,38 @@ export interface TeamEffect extends Effect {
   stateOwner: "team" | string;
   /** Schlüssel im jeweiligen effectState */
   stateKey: string;
+  /** Time window in a rotation: starts when the owner uses one of the trigger talents and lasts `duration` s.
+   *  Effects without timing are active for the whole rotation (while switched on). */
+  timed?: { trigger: ("skill" | "burst")[]; duration: number };
 }
+
+/**
+ * Buff windows of support kits. Durations are read from the support's talent data (lunaris labels);
+ * the number is a fallback. Kazuha/Sucrose: their buffs follow the Swirl from Skill or Burst.
+ */
+const KIT_TIMING: Record<string, { trigger: ("skill" | "burst")[]; label?: RegExp; talent?: "skill" | "burst"; seconds: number }> = {
+  "Bennett:q": { trigger: ["burst"], label: /^Duration$/i, talent: "burst", seconds: 12 },
+  "Furina:q": { trigger: ["burst"], label: /^Duration$/i, talent: "burst", seconds: 18 },
+  "Kaedehara Kazuha:a4": { trigger: ["skill", "burst"], seconds: 8 },
+  "Zhongli:shield": { trigger: ["skill"], label: /^Shield Duration$/i, talent: "skill", seconds: 20 },
+  "Shenhe:e": { trigger: ["skill"], label: /Duration/i, talent: "skill", seconds: 10 },
+  "Shenhe:q": { trigger: ["burst"], label: /^Duration$/i, talent: "burst", seconds: 12 },
+  "Yun Jin:q": { trigger: ["burst"], label: /^Duration$/i, talent: "burst", seconds: 12 },
+  "Faruzan:q1": { trigger: ["burst"], label: /^Duration$/i, talent: "burst", seconds: 12 },
+  "Faruzan:q2": { trigger: ["burst"], label: /^Duration$/i, talent: "burst", seconds: 12 },
+  "Mona:omen": { trigger: ["burst"], label: /^Omen Duration$/i, talent: "burst", seconds: 5 },
+  "Kujou Sara:e": { trigger: ["skill", "burst"], label: /^ATK Bonus Duration$/i, talent: "skill", seconds: 6 },
+  "Xilonen:e": { trigger: ["skill"], label: /Activation Duration/i, talent: "skill", seconds: 15 },
+  "Raiden Shogun:e": { trigger: ["skill"], label: /^Duration$/i, talent: "skill", seconds: 25 },
+  "Gorou:e": { trigger: ["skill"], label: /^Duration$/i, talent: "skill", seconds: 10 },
+  "Sucrose:a4": { trigger: ["skill", "burst"], seconds: 8 },
+  "Sucrose:a1": { trigger: ["skill", "burst"], seconds: 8 },
+  "Lauma:q": { trigger: ["burst"], label: /^Pale Hymn Duration$/i, talent: "burst", seconds: 15 },
+  "Lauma:qlb": { trigger: ["burst"], label: /^Pale Hymn Duration$/i, talent: "burst", seconds: 15 },
+  "Lauma:e": { trigger: ["skill"], label: /^Elemental RES Decrease Duration$/i, talent: "skill", seconds: 10 },
+  "Columbina:q": { trigger: ["burst"], label: /Lunar Domain Duration/i, talent: "burst", seconds: 20 },
+  "Nahida:q": { trigger: ["burst"], label: /^Base Duration$/i, talent: "burst", seconds: 15 },
+};
 
 // ---------- Elementresonanz ----------
 
@@ -336,9 +369,13 @@ export function evaluateTeam(
           let stats = se.stats;
           if (owner.char.name === "Nahida") stats = { eleMas: Math.min(250, 0.25 * maxEm) };
           const key = `kit:${owner.char.id}:${se.key}`;
+          // Kazuha's buffs are per element ("a4pyro") but share one timing entry ("a4")
+          const timing = KIT_TIMING[`${owner.char.name}:${se.key}`] ?? KIT_TIMING[`${owner.char.name}:${se.key.replace(/(pyro|hydro|electro|cryo)$/, "")}`];
+          const seconds = timing && ((timing.label && timing.talent ? ctx.mv(timing.talent, timing.label) : null) ?? timing.seconds);
           teamEffects.push({
             ...se, stats, id: key, source: owner.char.id, sourceName: owner.char.name, stateOwner: "team", stateKey: key,
-            label: `${owner.char.name}: ${se.label}`,
+            label: `${owner.char.name}: ${se.label}${timing ? ` (${seconds}s)` : ""}`,
+            timed: timing ? { trigger: timing.trigger, duration: seconds! } : undefined,
           });
         }
       }
@@ -352,7 +389,7 @@ export function evaluateTeam(
       extraState[te.id] = v === undefined ? (te.defaultOn ? te.maxStacks ?? 1 : 0) : v;
     }
     const result = withExtraEffects(recv.own, recv.build, teamEffects, extraState);
-    return { slot: recv.slot, char: recv.char, build: recv.build, element: recv.element, result, teamEffects };
+    return { slot: recv.slot, char: recv.char, build: recv.build, element: recv.element, result, teamEffects, teamState: extraState };
   });
 }
 

@@ -32,3 +32,28 @@ table.rot select.wide { min-width: 220px; }
 input.num.small { width: 56px; }
 .rotation table.rot { display: block; overflow-x: auto; }
 table.rot select.wide { min-width: 0; width: 100%; max-width: 280px; }
+
+/* Rotation v2: text input, timeline, steps */
+.rotinput { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
+.rotinput textarea { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.kqmpick select { flex: 1; min-width: 0; }
+.timeline { position: relative; margin: 12px 0; padding-top: 18px; }
+.tl-ruler { position: relative; height: 14px; margin-left: 110px; border-bottom: 1px solid var(--border); font-size: 10px; color: var(--muted); }
+.tl-ruler span { position: absolute; top: -2px; transform: translateX(-2px); }
+.tl-ruler .tl-end { color: var(--accent); }
+.tl-lane { display: flex; align-items: center; height: 24px; margin-top: 3px; }
+.tl-lane.buff { height: 16px; margin-top: 2px; }
+.tl-name { width: 110px; flex: 0 0 110px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 6px; }
+.tl-lane.buff .tl-name { color: var(--muted); font-size: 10px; }
+.tl-track { position: relative; flex: 1; height: 100%; background: repeating-linear-gradient(90deg, transparent 0 49px, #262b3b 49px 50px); border-radius: 4px; }
+.tl-step {
+  position: absolute; top: 2px; bottom: 2px; background: var(--panel2); border: 1px solid; border-radius: 4px;
+  font-size: 10px; padding: 0 3px; overflow: hidden; white-space: nowrap; cursor: pointer; line-height: 18px;
+}
+.tl-step.open, .tl-step:hover { background: #343a52; z-index: 2; }
+.tl-buff { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; opacity: 0.75; font-size: 9px; line-height: 10px; color: #111; padding: 0 3px; overflow: hidden; white-space: nowrap; }
+table.steps input.inputs { width: 100%; min-width: 120px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+input.num.tiny { width: 52px; padding: 2px 4px; }
+tr.stepdetail > td { background: var(--panel2); padding: 8px; }
+tr.stepdetail table.mini { margin-bottom: 6px; }
+table.energy td, table.energy th { font-size: 12px; }

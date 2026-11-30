@@ -7,7 +7,7 @@ import type { KqmData } from "./sources/kqmGuides";
 import type { BuildState } from "./calc/evaluateBuild";
 import type { Enemy } from "./calc/damageFormula";
 import { evaluateTeam, teamEffectValue, type TeamEffect, type TeamState } from "./calc/teamBuffs";
-import { EMPTY_ROTATION, type RotationState } from "./calc/rotation";
+import { migrateRotation, type RotationState } from "./calc/rotation";
 import { STORAGE_KEYS, loadEnemy, loadStored, loadTeam, saveStored } from "./app/storage";
 import { loadGameData, loadKqmData } from "./app/loadData";
 import { defaultBuild } from "./app/defaultBuild";
@@ -39,7 +39,8 @@ export default function App() {
   const [builds, setBuilds] = useState<Record<string, BuildState>>(() => loadStored(STORAGE_KEYS.builds, {}));
   const [enemy, setEnemy] = useState<Enemy>(loadEnemy);
   const [team, setTeam] = useState<TeamState>(loadTeam);
-  const [rotation, setRotation] = useState<RotationState>(() => loadStored(STORAGE_KEYS.rotation, EMPTY_ROTATION));
+  // migrateRotation also converts rotations saved by the first version (single actions) into steps
+  const [rotation, setRotation] = useState<RotationState>(() => migrateRotation(loadStored(STORAGE_KEYS.rotation, null)));
   const [activeSlot, setActiveSlot] = useState(() => Math.max(0, loadTeam().members.findIndex(Boolean)));
   const [tab, setTab] = useState<MainTab>(() => (localStorage.getItem(STORAGE_KEYS.tab) as MainTab) || "build");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -111,7 +112,7 @@ export default function App() {
     const members = [...team.members];
     members[slot] = null;
     setTeam({ ...team, members });
-    setRotation({ ...rotation, actions: rotation.actions.filter((a) => a.slot !== slot) });
+    setRotation({ ...rotation, steps: rotation.steps.filter((s) => s.slot !== slot), reactions: rotation.reactions.filter((r) => r.slot !== slot) });
   };
 
   const setTeamEffect = (te: TeamEffect, v: number) => {

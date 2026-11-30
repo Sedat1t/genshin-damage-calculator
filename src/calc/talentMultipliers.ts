@@ -166,7 +166,9 @@ export function talentRows(c: CharacterData, levels: { normal: number; skill: nu
     if (!sk) continue;
     const lvl = Math.max(1, Math.min(15, levels[talent]));
     for (const [label, values] of Object.entries(sk.multipliers)) {
-      if (!/dmg/i.test(label) || NON_DAMAGE.test(label)) continue;
+      // most damage rows say "DMG"; some don't ("Aimed Shot", "Charged Attack", "DoT", Neuvillette's Equitable Judgment)
+      const isDamage = /dmg/i.test(label) || /aimed shot|^charged attack|\bdot\b|riptide slash/i.test(label);
+      if (!isDamage || NON_DAMAGE.test(label)) continue;
       const raw = values[lvl - 1] ?? values.at(-1) ?? "";
       if (!raw.includes("%")) continue;
 
@@ -282,7 +284,7 @@ export function defaultElement(row: TalentRow, char: CharacterData, charEl: Elem
   if (hitEl) return hitEl;
   if (row.talent !== "normal") return charEl;
   if (char.weapon === "WEAPON_CATALYST") return charEl;
-  if (char.weapon === "WEAPON_BOW" && /charge level|fully-charged|fully charged/i.test(row.label)) return charEl;
+  if (char.weapon === "WEAPON_BOW" && /charge level|fully-charged|fully charged|level \d aimed/i.test(row.label)) return charEl;
   if (infusion !== "none") return infusion;
   return "physical";
 }

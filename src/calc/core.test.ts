@@ -113,3 +113,17 @@ describe("Hilfsfunktionen", () => {
     expect(parseStatText("the equipping character's Max HP will be increased by 14% for 6s.")).toEqual({ hp_: 14 });
   });
 });
+
+import { readFileSync as readFile2 } from "node:fs";
+import { talentRows } from "./talentMultipliers";
+describe("Damage rows without 'DMG' in the label", () => {
+  const chars = JSON.parse(readFile2("public/data/characters.json", "utf8"));
+  const rowsOf = (n: string) => talentRows(chars.find((c: { name: string }) => c.name === n), { normal: 10, skill: 10, burst: 10 }).map((r) => r.label);
+  it("includes aimed shots, charged attacks, DoTs and Equitable Judgment", () => {
+    expect(rowsOf("Amber")).toEqual(expect.arrayContaining(["Aimed Shot", "Fully-Charged Aimed Shot"]));
+    expect(rowsOf("Hu Tao")).toContain("Charged Attack");
+    expect(rowsOf("Diluc")).toContain("DoT");
+    expect(rowsOf("Neuvillette")).toContain("Charged Attack: Equitable Judgment");
+    expect(rowsOf("Amber")).not.toContain("Inherited HP");
+  });
+});
