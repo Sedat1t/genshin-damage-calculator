@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { CharacterData, Element, Stats } from "../../model/types";
 import { ELEMENTS } from "../../model/types";
 import type { BuildState } from "../../calc/evaluateBuild";
-import { constellationTalentBoost, defaultElement, talentRows } from "../../calc/talentMultipliers";
+import { constellationTalentBoost, defaultElement, rowTag, talentRows } from "../../calc/talentMultipliers";
 import {
   AMP_LABELS, SPECIAL_CHOICES, SPECIAL_DMG, TRANSFORMATIVE, directSpecialDamage, specialElement, hitDamage, levelMultiplier, sumResults, transformativeDamage,
   type AmpReaction, type Enemy, type SpecialDmgType,
@@ -51,8 +51,8 @@ export function DamagePanel({
     const element = lunar ? specialElement(lunar, overrides[row.id], charElement, baseElement) : baseElement;
     const results = row.hits.map((hit) =>
       lunar
-        ? directSpecialDamage(hit, { stats, enemy, element, extraBonus: row.bonus }, lunar)
-        : hitDamage(hit, { stats, charLevel: build.level, enemy, attackType: row.attackType, element, reaction }),
+        ? directSpecialDamage(hit, { stats, enemy, element, extraBonus: row.bonus, tag: rowTag(row) }, lunar)
+        : hitDamage(hit, { stats, charLevel: build.level, enemy, attackType: row.attackType, element, reaction, tag: rowTag(row) }),
     );
     return { row, element, lunar, total: sumResults(results), perHit: results };
   });

@@ -25,6 +25,19 @@ describe("Lunar damage (KQM Lunar Reaction Guide)", () => {
     expect(directSpecialDamage(hit, { stats, enemy: DEFAULT_ENEMY }, "lunarcrystallize").nonCrit).toBeCloseTo(4320);
   });
 
+  it("Nefer: Veil of Falsehood (+8%/stack) and C1 (+60% EM Base DMG) on Phantasm Performance", () => {
+    const hit = { terms: [{ stat: "eleMas" as const, value: 1 }], flat: 0 };
+    const stats = { atk_total: 0, hp_total: 0, def_total: 0, eleMas: 1000, critRate_: 0, critDMG_: 0 };
+    const plain = directSpecialDamage(hit, { stats, enemy: DEFAULT_ENEMY, tag: "phantasm" }, "lunarbloom").nonCrit;
+    const veil = directSpecialDamage(hit, { stats: { ...stats, phantasm_mult_: 24 }, enemy: DEFAULT_ENEMY, tag: "phantasm" }, "lunarbloom").nonCrit;
+    expect(veil / plain).toBeCloseTo(1.24);
+    // C1: base 1000 + 600 -> ×1.6
+    const c1 = directSpecialDamage(hit, { stats: { ...stats, phantasm_emBase_: 60 }, enemy: DEFAULT_ENEMY, tag: "phantasm" }, "lunarbloom").nonCrit;
+    expect(c1 / plain).toBeCloseTo(1.6);
+    // other rows are not affected
+    expect(directSpecialDamage(hit, { stats: { ...stats, phantasm_mult_: 24 }, enemy: DEFAULT_ENEMY }, "lunarbloom").nonCrit).toBeCloseTo(plain);
+  });
+
   it("reaction Lunar-Charged: 3 × level mult × … × 60 % for the highest contributor", () => {
     const lc = TRANSFORMATIVE.find((d) => d.key === "lunarcharged")!;
     const r = transformativeDamage(lc, { stats: { eleMas: 0 }, charLevel: 90, enemy: DEFAULT_ENEMY, swirlElement: "pyro" });

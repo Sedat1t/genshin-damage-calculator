@@ -116,7 +116,11 @@ export interface HitContext {
   attackType: AttackType;
   element: Element;
   reaction: AmpReaction;
+  /** talent-part tag, see rowTag() */
+  tag?: string;
 }
+
+const tagMult = (s: Stats, tag?: string) => (tag ? 1 + (s[`${tag}_mult_`] ?? 0) / 100 : 1);
 
 /** Berechnet den Schaden eines einzelnen Treffers nach der Standard-Schadensformel. */
 export function hitDamage(hit: Hit, ctx: HitContext): DamageResult {
@@ -143,7 +147,7 @@ export function hitDamage(hit: Hit, ctx: HitContext): DamageResult {
   const resMult = resMultiplier(enemyRes(s, ctx.enemy, element));
   const amp = ampMultiplier(ctx.reaction, element, em, s);
 
-  const nonCrit = base * (1 + dmgBonus / 100) * defMult * resMult * (amp ?? 1);
+  const nonCrit = base * (1 + dmgBonus / 100) * defMult * resMult * (amp ?? 1) * tagMult(s, ctx.tag);
   const critRate = Math.max(0, Math.min(100, (s.critRate_ ?? 0) + (s[`${ctx.attackType}_critRate_`] ?? 0)));
   const critDmg = s.critDMG_ ?? 0;
   const crit = nonCrit * (1 + critDmg / 100);
@@ -310,17 +314,19 @@ function specialBonuses(s: Stats, type: SpecialDmgType) {
 
 export const specialEmBonus = (em: number) => (6 * em) / (em + 2000);
 
-export function directSpecialDamage(hit: Hit, ctx: { stats: Stats; enemy: Enemy; element?: Element; extraBonus?: number }, type: SpecialDmgType): DamageResult {
+export function directSpecialDamage(hit: Hit, ctx: { stats: Stats; enemy: Enemy; element?: Element; extraBonus?: number; tag?: string }, type: SpecialDmgType): DamageResult {
   const s = ctx.stats;
   const def = SPECIAL_DMG[type];
   const statVal = { atk: s.atk_total, hp: s.hp_total, def: s.def_total, eleMas: s.eleMas ?? 0 };
-  const base = hit.terms.reduce((a, t) => a + t.value * statVal[t.stat], 0) + hit.flat;
+  // e.g. Nefer C1: Phantasm Performance Lunar-Bloom Base DMG + 60% of her EM
+  const tagEm = ctx.tag ? ((s[`${ctx.tag}_emBase_`] ?? 0) / 100) * (s.eleMas ?? 0) : 0;
+  const base = hit.terms.reduce((a, t) => a + t.value * statVal[t.stat], 0) + hit.flat + tagEm;
   const b = specialBonuses(s, type);
   b.reaction += (ctx.extraBonus ?? 0) / 100;
   const typeMult = type === "stellarconduct" ? polestarMultiplier(s.polestar_hits ?? 0) : def.mult;
   const element = specialElement(type, hit.element ?? ctx.element);
   const resMult = resMultiplier(enemyRes(s, ctx.enemy, element));
-  const nonCrit = (base * typeMult * (1 + b.base) * (1 + specialEmBonus(s.eleMas ?? 0) + b.reaction) + b.flat) * resMult * (1 + b.elevation);
+  const nonCrit = (base * typeMult * (1 + b.base) * (1 + specialEmBonus(s.eleMas ?? 0) + b.reaction) + b.flat) * resMult * (1 + b.elevation) * tagMult(s, ctx.tag);
   const critRate = Math.max(0, Math.min(100, (s.critRate_ ?? 0) + b.critRate));
   const critDmg = (s.critDMG_ ?? 0) + b.critDmg;
   return {

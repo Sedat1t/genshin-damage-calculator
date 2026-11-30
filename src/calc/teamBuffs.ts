@@ -341,17 +341,31 @@ const SUPPORTS: Record<string, (c: SupportCtx) => SupportEffect[]> = {
       },
     ];
   },
-  Nefer: (c): SupportEffect[] => [
-    {
-      key: "veil", includeSelf: true, selfOnly: true, defaultOn: true, maxStacks: 3,
-      stats: { burst_dmg_: pct(c.mv("burst", /^DMG Bonus/i), 40) },
-      label: `Burst: DMG +${pct(c.mv("burst", /^DMG Bonus/i), 40)}% per Veil of Falsehood stack`,
-    },
-    {
-      key: "a1", includeSelf: true, selfOnly: true, ascendant: true, defaultOn: true, stats: { eleMas: 100 },
-      label: "A1 (Ascendant Gleam): 3 Veil of Falsehood stacks – EM +100",
-    },
-  ],
+  Nefer: (c): SupportEffect[] => {
+    const con = c.ownerBuild.constellation;
+    const stacks = con >= 2 ? 5 : 3;
+    const qBonus = pct(c.mv("burst", /^DMG Bonus/i), 40);
+    const out: SupportEffect[] = [
+      {
+        // lunaris: "Each stack of Veil of Falsehood increases the DMG dealt by Nefer's Phantasm Performance by 8.0%"
+        key: "veilpp", includeSelf: true, selfOnly: true, ascendant: true, defaultOn: true, maxStacks: stacks,
+        stats: { phantasm_mult_: 8 },
+        label: `A1 Veil of Falsehood: Phantasm Performance DMG +8% per stack (max ${stacks})`,
+      },
+      {
+        key: "veil", includeSelf: true, selfOnly: true, defaultOn: true, maxStacks: stacks,
+        stats: { burst_dmg_: qBonus },
+        label: `Burst: DMG +${qBonus}% per Veil of Falsehood stack (consumed)`,
+      },
+      con >= 2
+        ? { key: "a1", includeSelf: true, selfOnly: true, ascendant: true, defaultOn: true, stats: { eleMas: 200 }, label: "C2: 5 Veil of Falsehood stacks – EM +200" }
+        : { key: "a1", includeSelf: true, selfOnly: true, ascendant: true, defaultOn: true, stats: { eleMas: 100 }, label: "A1 (Ascendant Gleam): 3 Veil of Falsehood stacks – EM +100" },
+    ];
+    if (con >= 1) out.push({ key: "c1", includeSelf: true, selfOnly: true, defaultOn: true, stats: { phantasm_emBase_: 60 }, label: "C1: Phantasm Performance Lunar-Bloom Base DMG + 60% EM" });
+    if (con >= 4) out.push({ key: "c4", includeSelf: true, defaultOn: true, stats: { dendro_res_: 20 }, label: "C4: enemy Dendro RES −20% during Shadow Dance" });
+    if (con >= 6) out.push({ key: "c6", includeSelf: true, selfOnly: true, ascendant: true, defaultOn: true, stats: { lunarbloom_elev_: 15 }, label: "C6 (Ascendant Gleam): Nefer's Lunar-Bloom DMG elevated by 15%" });
+    return out;
+  },
   Columbina: (c): SupportEffect[] => {
     const bonus = pct(c.mv("burst", /Lunar Reaction DMG Bonus/i), 40);
     return [{ key: "q", includeSelf: true, defaultOn: true, stats: { lunar_dmg_: bonus }, label: `Burst (Lunar Domain): Lunar Reaction DMG +${bonus}%` }];

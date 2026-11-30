@@ -30,6 +30,14 @@ export interface TalentRow {
 }
 
 /**
+ * Talent parts with own buffs (stats "<tag>_mult_" = DMG ×(1+x%), "<tag>_emBase_" = +x% EM to the Base DMG of
+ * each Lunar hit), e.g. Nefer's Veil of Falsehood (+8% Phantasm Performance DMG per stack) and her C1.
+ */
+export function rowTag(row: Pick<TalentRow, "label">): string | undefined {
+  return /Phantasm Performance/i.test(row.label) ? "phantasm" : undefined;
+}
+
+/**
  * Talent parts that the game treats as Lunar DMG but whose label doesn't say so.
  * Sources: talent descriptions (lunaris) and the KQM guides (e.g. Nefer: "the damage dealt by the shade is
  * considered Lunar-Bloom DMG").

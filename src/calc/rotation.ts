@@ -8,7 +8,7 @@
 import type { Element } from "../model/types";
 import type { TeamMember, TeamEffect } from "./teamBuffs";
 import { withExtraEffects } from "./evaluateBuild";
-import { constellationTalentBoost, defaultElement, talentRows, type TalentRow } from "./talentMultipliers";
+import { constellationTalentBoost, defaultElement, rowTag, talentRows, type TalentRow } from "./talentMultipliers";
 import { inputsToRows, parseKqmActions, type KqmInputs, type KqmRotation } from "../sources/kqmGuides";
 import {
   TRANSFORMATIVE, directSpecialDamage, hitDamage, specialElement, sumResults, transformativeDamage,
@@ -338,9 +338,9 @@ export function computeRotation(members: TeamMember[], rot: RotationState, enemy
       let reacts = false;
       if (!row.castOnly) {
         if (special) {
-          perUse = sumResults(row.hits.map((h) => directSpecialDamage(h, { stats, enemy, element, extraBonus: row.bonus }, special))).avg;
+          perUse = sumResults(row.hits.map((h) => directSpecialDamage(h, { stats, enemy, element, extraBonus: row.bonus, tag: rowTag(row) }, special))).avg;
         } else {
-          const ctx = { stats, charLevel: m.build.level, enemy, attackType: row.attackType, element };
+          const ctx = { stats, charLevel: m.build.level, enemy, attackType: row.attackType, element, tag: rowTag(row) };
           const plain = sumResults(row.hits.map((h) => hitDamage(h, { ...ctx, reaction: "none" }))).avg;
           if (step.reaction !== "none") {
             const withR = sumResults(row.hits.map((h) => hitDamage(h, { ...ctx, reaction: step.reaction })));
