@@ -120,6 +120,7 @@ export function RotationPanel({
         <tbody>
           {result.actions.map(({ action: a, perUse, total, element, valid }) => {
             const rows = rowsBySlot.get(a.slot) ?? [];
+            const castOnly = a.kind === "talent" && !!rows.find((r) => r.id === a.rowId)?.castOnly;
             return (
               <tr key={a.id} className={valid ? "" : "dim"}>
                 <td>
@@ -145,7 +146,9 @@ export function RotationPanel({
                   </select>
                 </td>
                 <td>
-                  {a.kind === "talent" ? (
+                  {castOnly ? (
+                    <span className="muted small">buff</span>
+                  ) : a.kind === "talent" ? (
                     <select
                       value={(() => {
                         const detected = rows.find((r) => r.id === a.rowId)?.special;
@@ -170,7 +173,9 @@ export function RotationPanel({
                   ) : <span className="muted">–</span>}
                 </td>
                 <td>
-                  {a.kind === "talent" && element ? (
+                  {castOnly ? (
+                    <span className="muted">–</span>
+                  ) : a.kind === "talent" && element ? (
                     <select className="elsel" style={{ color: ELEMENT_COLORS[element] }} value={element}
                       onChange={(e) => update(a.id, { element: e.target.value as Element })}>
                       {ELEMENTS.map((el) => <option key={el} value={el}>{ELEMENT_LABELS[el]}</option>)}
@@ -180,8 +185,8 @@ export function RotationPanel({
                 <td className="r">
                   <input type="number" className="num small" min={0} step={1} value={a.count} onChange={(e) => update(a.id, { count: Math.max(0, Number(e.target.value) || 0) })} />
                 </td>
-                <td className="r">{fmt(perUse)}</td>
-                <td className="r strong">{fmt(total)}</td>
+                <td className="r">{castOnly ? <span className="muted small">no damage</span> : fmt(perUse)}</td>
+                <td className="r strong">{castOnly ? <span className="muted">–</span> : fmt(total)}</td>
                 <td className="nowrap">
                   <button className="ghost x" onClick={() => move(a.id, -1)} title="Move up">↑</button>
                   <button className="ghost x" onClick={() => move(a.id, 1)} title="Move down">↓</button>

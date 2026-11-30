@@ -81,3 +81,18 @@ describe("KQM build recommendations", () => {
     expect(rows.filter((r) => r.ids.length).length / rows.length).toBeGreaterThan(0.9);
   });
 });
+
+describe("Talents without damage (cast-only actions)", () => {
+  it("Lauma's Burst exists as a cast action and KQM 'Q' maps to it", () => {
+    const lauma = rows("Lauma");
+    const cast = lauma.find((r) => r.talent === "burst");
+    expect(cast?.castOnly).toBe(true);
+    expect(cast?.hits).toHaveLength(0);
+    const mapped = inputsToRows(parseKqmActions("EQ"), lauma);
+    expect(mapped.unmapped).toEqual([]);
+    expect(mapped.actions.map((a) => a.rowId)).toContain(cast!.id);
+  });
+  it("talents with damage get no extra cast action", () => {
+    expect(rows("Furina").some((r) => r.castOnly)).toBe(false);
+  });
+});

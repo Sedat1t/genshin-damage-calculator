@@ -25,6 +25,8 @@ export interface TalentRow {
   special?: SpecialDmgType;
   /** extra reaction bonus in % that only applies to this row (e.g. Wriothesley: +30% Stellar-Conduct) */
   bonus?: number;
+  /** a talent use without own damage (e.g. Lauma's Burst) – lets rotations contain it */
+  castOnly?: boolean;
 }
 
 /**
@@ -185,6 +187,21 @@ export function talentRows(c: CharacterData, levels: { normal: number; skill: nu
           raw: alt,
           special: specialTypeOf(c.name, talent, altLabel),
         });
+      });
+    }
+  }
+  // Skill / Burst without any damage values (pure buffs like Lauma's Burst): add a "cast" action
+  for (const talent of ["skill", "burst"] as const) {
+    const sk = c.skills[talent];
+    if (sk && !rows.some((r) => r.talent === talent)) {
+      rows.push({
+        id: `${talent}:cast`,
+        label: `${sk.name} (cast, no damage)`,
+        talent,
+        attackType: talent,
+        hits: [],
+        raw: "buff / utility – no damage",
+        castOnly: true,
       });
     }
   }

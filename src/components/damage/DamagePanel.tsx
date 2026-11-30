@@ -41,7 +41,8 @@ export function DamagePanel({
     skill: build.talents.skill + boost.skill,
     burst: build.talents.burst + boost.burst,
   };
-  const rows = useMemo(() => talentRows(char, levels), [char, levels.normal, levels.skill, levels.burst]); // eslint-disable-line react-hooks/exhaustive-deps
+  // cast-only actions (pure buffs) belong to rotations, not to the damage tables
+  const rows = useMemo(() => talentRows(char, levels).filter((r) => !r.castOnly), [char, levels.normal, levels.skill, levels.burst]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const computed = rows.map((row) => {
     const chosen = typeOverrides[row.id] ?? row.special ?? "normal";

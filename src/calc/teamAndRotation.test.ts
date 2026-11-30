@@ -90,3 +90,13 @@ describe("Team", () => {
     expect(m.hp[89]).toBeGreaterThan(0);
   });
 });
+
+describe("Rotation with cast-only actions", () => {
+  it("counts as a valid action with 0 damage", () => {
+    const team = evaluateTeam({ ...EMPTY_TEAM, members: [byName("Lauma").id, null, null, null] }, {}, def, data, index, new Map());
+    const cast = memberRows(team[0]).find((r) => r.castOnly)!;
+    const r = computeRotation(team, { duration: 10, swirlElement: "pyro", actions: [{ id: "q", slot: 0, kind: "talent", rowId: cast.id, reaction: "none", count: 1 }] }, DEFAULT_ENEMY);
+    expect(r.actions[0].valid).toBe(true);
+    expect(r.total).toBe(0);
+  });
+});
