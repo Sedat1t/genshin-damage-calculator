@@ -115,7 +115,10 @@ export function inputsToRows(inputs: KqmInputs, rows: TalentRow[]): { actions: M
   const holdRow = skill.find((r) => /hold/i.test(r.label)) ?? tapRow;
   add(tapRow, inputs.skillTap, "Skill");
   add(holdRow, inputs.skillHold, "Hold Skill");
-  add(burst.find((r) => /^skill dmg$/i.test(r.label)) ?? burst[0], inputs.burst, "Burst");
+  // Bursts made of numbered hits ("1-Hit DMG", "2-Hit DMG") deal all of them per cast
+  const burstHits = burst.filter((r) => /^\d+-Hit\b/i.test(r.label) && !r.castOnly);
+  if (burstHits.length > 1) for (const r of burstHits) add(r, inputs.burst, "Burst");
+  else add(burst.find((r) => /^skill dmg$/i.test(r.label)) ?? burst[0], inputs.burst, "Burst");
 
   for (const [nStr, times] of Object.entries(inputs.combos)) {
     const n = Number(nStr);
@@ -127,10 +130,16 @@ export function inputsToRows(inputs: KqmInputs, rows: TalentRow[]): { actions: M
       for (let i = 1; i <= n; i++) add(hitRow(((i - 1) % Math.max(1, maxHit)) + 1), times, `N${n}`);
     }
   }
-  // "C": the main charged attack – for bows the fully-charged shot, for Neuvillette Equitable Judgment
-  const charged = normal.filter((r) => r.attackType === "charged" && !/stamina|spirit/i.test(r.label));
-  const mainCharged = charged.find((r) => /fully-charged|charge level 2|level 2 aimed|equitable judgment/i.test(r.label)) ?? charged[0];
-  add(mainCharged, inputs.charged, "Charged Attack");
+  // "C": the main charged attack – for bows the fully-charged shot, for Neuvillette Equitable Judgment.
+  // Nefer: in Shadow Dance her Charged Attack is Phantasm Performance = her 2 hits + 3 Shade hits (Lunar-Bloom).
+  const phantasm = skill.filter((r) => /^Phantasm Performance .*DMG/i.test(r.label));
+  if (phantasm.length && inputs.charged > 0) {
+    for (const r of phantasm) add(r, inputs.charged, "Phantasm Performance");
+  } else {
+    const charged = normal.filter((r) => r.attackType === "charged" && !/stamina|spirit/i.test(r.label));
+    const mainCharged = charged.find((r) => /fully-charged|charge level 2|level 2 aimed|equitable judgment/i.test(r.label)) ?? charged[0];
+    add(mainCharged, inputs.charged, "Charged Attack");
+  }
   add(normal.find((r) => /high plunge/i.test(r.label)) ?? normal.find((r) => r.attackType === "plunging"), inputs.plunge, "Plunge");
 
   return { actions: [...counts.entries()].map(([rowId, count]) => ({ rowId, count })), unmapped: [...new Set(unmapped)] };

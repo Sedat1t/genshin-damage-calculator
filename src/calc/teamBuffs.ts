@@ -65,6 +65,7 @@ const KIT_TIMING: Record<string, { trigger: ("skill" | "burst")[]; label?: RegEx
   "Lauma:q": { trigger: ["burst"], label: /^Pale Hymn Duration$/i, talent: "burst", seconds: 15 },
   "Lauma:qlb": { trigger: ["burst"], label: /^Pale Hymn Duration$/i, talent: "burst", seconds: 15 },
   "Lauma:e": { trigger: ["skill"], label: /^Elemental RES Decrease Duration$/i, talent: "skill", seconds: 10 },
+  "Lauma:a1": { trigger: ["skill"], seconds: 20 },
   "Columbina:q": { trigger: ["burst"], label: /Lunar Domain Duration/i, talent: "burst", seconds: 20 },
   "Nahida:q": { trigger: ["burst"], label: /^Base Duration$/i, talent: "burst", seconds: 15 },
 };
@@ -89,6 +90,74 @@ function resonanceEffects(elements: Element[]): TeamEffect[] {
     out.push(make("dendro", "Dendro Resonance: EM +50", { eleMas: 50 }));
     out.push(make("dendro2", "Dendro Resonance: EM +30 (Burning/Quicken/Bloom)", { eleMas: 30 }, false));
     out.push(make("dendro3", "Dendro Resonance: EM +20 (Aggravate/Spread/Hyperbloom/Burgeon)", { eleMas: 20 }, false));
+  }
+  return out;
+}
+
+// ---------- Moonsign (KQM Lunar Reaction Guide + Moonsign Benediction passives) ----------
+
+const clean = (d?: string) => (d ?? "").replace(/\{LINK#[^}]*\}|\{\/LINK\}/g, "").replace(/\\n|\n/g, " ");
+const isMoonsign = (c: CharacterData) => c.passives.some((p) => /^Moonsign Benediction/i.test(p.name));
+const STAT_KEY: Record<string, string> = { "elemental mastery": "eleMas", atk: "atk_total", def: "def_total", "max hp": "hp_total" };
+const LUNAR_KEY: Record<string, string> = { "lunar-bloom": "lunarbloom", "lunar-charged": "lunarcharged", "lunar-crystallize": "lunarcrystallize" };
+
+/** "with every 100 ATK that Flins has increasing Lunar-Charged's Base DMG by 0.7%, up to a maximum of 14%" */
+function benedictionBase(c: CharacterData, stats: Stats): { key: string; value: number; text: string } | null {
+  const p = c.passives.find((x) => /^Moonsign Benediction/i.test(x.name));
+  const d = clean(p?.description);
+  const m =
+    d.match(/every (point|[\d,]+ points?|[\d,]+) of (Elemental Mastery|ATK|DEF|Max HP)[^.]*?increasing (Lunar-\w+)'s Base DMG by ([\d.]+)%, up to a maximum of ([\d.]+)%/i) ??
+    d.match(/every ([\d,]+) (ATK|DEF|Elemental Mastery|Max HP)[^.]*?increasing (Lunar-\w+)'s Base DMG by ([\d.]+)%, up to a maximum of ([\d.]+)%/i);
+  const all = d.match(/every ([\d,]+) points of (Max HP|ATK|DEF|Elemental Mastery), the Base DMG of Lunar reactions is increased by ([\d.]+)%, up to a maximum of ([\d.]+)%/i);
+  const per = (x: string) => (/point$/i.test(x) ? 1 : Number(x.replace(/[^\d]/g, "")) || 1);
+  if (m) {
+    const value = Math.min(Number(m[5]), ((stats[STAT_KEY[m[2].toLowerCase()]] ?? 0) / per(m[1])) * Number(m[4]));
+    return { key: `${LUNAR_KEY[m[3].toLowerCase()]}_base_`, value, text: `${m[3]} Base DMG` };
+  }
+  if (all) {
+    const value = Math.min(Number(all[4]), ((stats[STAT_KEY[all[2].toLowerCase()]] ?? 0) / per(all[1])) * Number(all[3]));
+    return { key: "lunar_base_", value, text: "Lunar Base DMG" };
+  }
+  return null;
+}
+
+/** Moonsign team bonus of a non-Moonsign member (Ascendant Gleam), max 36% Lunar Reaction DMG. */
+function moonsignTeamBonus(element: Element, stats: Stats): number {
+  switch (element) {
+    case "pyro": case "electro": case "cryo": return Math.min(36, ((stats.atk_total ?? 0) / 100) * 0.9);
+    case "hydro": return Math.min(36, ((stats.hp_total ?? 0) / 1000) * 0.6);
+    case "geo": return Math.min(36, ((stats.def_total ?? 0) / 100) * 1);
+    case "anemo": case "dendro": return Math.min(36, ((stats.eleMas ?? 0) / 100) * 2.25);
+    default: return 0;
+  }
+}
+
+function moonsignEffects(members: { char: CharacterData; element: Element; stats: Stats }[]): TeamEffect[] {
+  const moon = members.filter((m) => isMoonsign(m.char));
+  if (!moon.length) return [];
+  const level = moon.length >= 2 ? "Ascendant Gleam" : "Nascent Gleam";
+  const make = (id: string, e: Omit<TeamEffect, "id" | "source" | "sourceName" | "stateOwner" | "stateKey">): TeamEffect => ({
+    ...e, id: `moonsign:${id}`, source: "moonsign", sourceName: `Moonsign: ${level}`, stateOwner: "team", stateKey: `moonsign:${id}`,
+  });
+  const out: TeamEffect[] = [];
+  // Base DMG bonus per Lunar type: the highest Moonsign Benediction applies
+  const best = new Map<string, { value: number; who: string; text: string }>();
+  for (const m of moon) {
+    const b = benedictionBase(m.char, m.stats);
+    if (b && b.value > (best.get(b.key)?.value ?? 0)) best.set(b.key, { value: b.value, who: m.char.name, text: b.text });
+  }
+  for (const [key, b] of best) {
+    out.push(make(`base:${key}`, { label: `${b.who}: ${b.text} +${b.value.toFixed(1)}% (Moonsign Benediction, highest applies)`, stats: { [key]: b.value }, defaultOn: true }));
+  }
+  if (moon.length >= 2) {
+    const others = members.filter((m) => !isMoonsign(m.char));
+    const top = others.map((m) => ({ m, v: moonsignTeamBonus(m.element, m.stats) })).sort((a, b) => b.v - a.v)[0];
+    if (top && top.v > 0) {
+      out.push(make("teambonus", {
+        label: `${top.m.char.name} (non-Moonsign): Lunar Reaction DMG +${top.v.toFixed(1)}% after Skill/Burst (max 36%)`,
+        stats: { lunar_dmg_: top.v }, defaultOn: true,
+      }));
+    }
   }
   return out;
 }
@@ -151,6 +220,10 @@ interface SupportCtx {
 interface SupportEffect extends Omit<Effect, "id"> {
   key: string;
   includeSelf?: boolean;
+  /** only for the owner (e.g. Nefer's own EM buff) */
+  selfOnly?: boolean;
+  /** needs Moonsign: Ascendant Gleam (2+ Moonsign characters) */
+  ascendant?: boolean;
 }
 
 /** Wert aus den Daten, sonst bekannter Standardwert (Talentstufe 10) */
@@ -262,8 +335,23 @@ const SUPPORTS: Record<string, (c: SupportCtx) => SupportEffect[]> = {
         label: `Burst (Pale Hymn): Lunar-Bloom +${Math.round(lbFlat)} DMG per hit (${lbRatio}% of ${Math.round(em)} EM)`,
       },
       { key: "e", includeSelf: true, defaultOn: true, stats: { dendro_res_: shred, hydro_res_: shred }, label: `Skill: enemy Dendro/Hydro RES −${shred}%` },
+      {
+        key: "a1", includeSelf: true, defaultOn: true, ascendant: true, stats: { lunarbloom_critRate_: 10, lunarbloom_critDMG_: 20 },
+        label: "A1 (Ascendant Gleam): Lunar-Bloom CRIT Rate +10%, CRIT DMG +20% for 20s after Skill",
+      },
     ];
   },
+  Nefer: (c): SupportEffect[] => [
+    {
+      key: "veil", includeSelf: true, selfOnly: true, defaultOn: true, maxStacks: 3,
+      stats: { burst_dmg_: pct(c.mv("burst", /^DMG Bonus/i), 40) },
+      label: `Burst: DMG +${pct(c.mv("burst", /^DMG Bonus/i), 40)}% per Veil of Falsehood stack`,
+    },
+    {
+      key: "a1", includeSelf: true, selfOnly: true, ascendant: true, defaultOn: true, stats: { eleMas: 100 },
+      label: "A1 (Ascendant Gleam): 3 Veil of Falsehood stacks – EM +100",
+    },
+  ],
   Columbina: (c): SupportEffect[] => {
     const bonus = pct(c.mv("burst", /Lunar Reaction DMG Bonus/i), 40);
     return [{ key: "q", includeSelf: true, defaultOn: true, stats: { lunar_dmg_: bonus }, label: `Burst (Lunar Domain): Lunar Reaction DMG +${bonus}%` }];
@@ -334,7 +422,12 @@ export function evaluateTeam(
     .filter(Boolean) as { slot: number; char: CharacterData; build: BuildState; element: Element; own: BuildResult }[];
 
   const elements = base.map((m) => m.element);
-  const resonance = [...resonanceEffects(elements), ...polestarEffects(base.map((m) => m.char))];
+  const resonance = [
+    ...resonanceEffects(elements),
+    ...polestarEffects(base.map((m) => m.char)),
+    ...moonsignEffects(base.map((m) => ({ char: m.char, element: m.element, stats: m.own.stats }))),
+  ];
+  const ascendant = base.filter((m) => isMoonsign(m.char)).length >= 2;
   const maxEm = Math.max(0, ...base.map((m) => m.own.stats.eleMas ?? 0));
 
   return base.map((recv) => {
@@ -366,6 +459,8 @@ export function evaluateTeam(
         };
         for (const se of kit(ctx)) {
           if (isSelf && !se.includeSelf) continue;
+          if (se.selfOnly && !isSelf) continue;
+          if (se.ascendant && !ascendant) continue;
           let stats = se.stats;
           if (owner.char.name === "Nahida") stats = { eleMas: Math.min(250, 0.25 * maxEm) };
           const key = `kit:${owner.char.id}:${se.key}`;

@@ -52,3 +52,45 @@ describe("Lunar damage (KQM Lunar Reaction Guide)", () => {
     expect(parseStatText("When the equipping character is off-field, Lunar Reaction DMG is increased by 20%.")).toEqual({ lunar_dmg_: 20 });
   });
 });
+
+import type { GameData } from "../model/types";
+import { buildIndex, ascensionForLevel } from "../sources/goodFormat";
+import { evaluateTeam, EMPTY_TEAM } from "./teamBuffs";
+import { computeRotation, parseRotationText, EMPTY_ROTATION } from "./rotation";
+import type { BuildState } from "./evaluateBuild";
+
+describe("Nefer team (Moonsign, Phantasm Performance)", () => {
+  const read = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, "utf8"));
+  const data: GameData = { characters: chars, weapons: read("weapons.json"), sets: read("artifactSets.json"), monsters: read("monsters.json"), meta: read("meta.json") };
+  const index = buildIndex(data);
+  const id = (n: string) => chars.find((c) => c.name === n)!.id;
+  const def = (c: CharacterData): BuildState => ({
+    charId: c.id, level: 90, ascension: ascensionForLevel(90), constellation: 0, talents: { normal: 9, skill: 9, burst: 9 },
+    weaponId: null, weaponLevel: 90, weaponAscension: 6, refinement: 1, artifacts: {}, effectState: {}, customBuffs: c.name === "Nahida" ? { eleMas: 800 } : {},
+  });
+  const team = evaluateTeam({ ...EMPTY_TEAM, members: [id("Nefer"), id("Lauma"), id("Nahida"), id("Aino")] }, {}, def, data, index, new Map());
+
+  it("Ascendant Gleam: benediction base bonus, non-Moonsign team bonus, Lauma A1, Nefer A1", () => {
+    const s = team[0].result.stats;
+    expect(s.lunarbloom_base_).toBeGreaterThan(0);
+    expect(s.lunar_dmg_).toBeGreaterThan(0); // Nahida's Moonsign team bonus
+    expect(s.lunarbloom_critRate_).toBe(10);
+    expect(s.lunarbloom_critDMG_).toBe(20);
+    expect(team[0].teamEffects.some((e) => /Veil of Falsehood stacks – EM \+100/.test(e.label))).toBe(true);
+  });
+
+  it("KQM combo 'E 3[CD] E CD CQ CD' = 18 Shade hits (Lunar-Bloom) and both Burst hits", () => {
+    const { steps } = parseRotationText("Nefer E 3[CD] E CD CQ CD", team);
+    const r = computeRotation(team, { ...EMPTY_ROTATION, steps }, DEFAULT_ENEMY);
+    const shades = r.steps[0].rows.filter((x) => /Shades/.test(x.row.label));
+    expect(shades.reduce((a, x) => a + x.count, 0)).toBe(18);
+    expect(shades.every((x) => x.special === "lunarbloom")).toBe(true);
+    expect(r.steps[0].rows.filter((x) => x.row.talent === "burst").map((x) => x.row.label)).toEqual(["1-Hit DMG", "2-Hit DMG"]);
+  });
+
+  it("a single Moonsign character is only Nascent Gleam (no team bonus)", () => {
+    const solo = evaluateTeam({ ...EMPTY_TEAM, members: [id("Nefer"), id("Nahida"), null, null] }, {}, def, data, index, new Map());
+    expect(solo[0].result.stats.lunar_dmg_ ?? 0).toBe(0);
+    expect(solo[0].result.stats.lunarbloom_critRate_ ?? 0).toBe(0);
+  });
+});
