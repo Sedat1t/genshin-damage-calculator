@@ -151,8 +151,8 @@ export default function App() {
   const showPicker = pickerOpen || !charId;
   const emptyHint = (
     <div className="panel empty">
-      <p>Slot {activeSlot + 1} is empty – pick a character on the left.</p>
-      {!good && <p className="muted">Tip: import your GOOD export first (tab "Import") to load levels, talents, weapons and artifacts.</p>}
+      <p>Pick a character on the left.</p>
+      {!good && <p className="muted small">Tip: import your GOOD export under “Import”.</p>}
     </div>
   );
 
@@ -224,7 +224,7 @@ export default function App() {
         )}
       </div>
       <footer className="footer muted">
-        Unofficial fan tool. Data from lunaris.moe, game content © HoYoverse. Artifact main stats and reaction formulas are accurate to ±1.
+        Unofficial fan tool · data: lunaris.moe, keqingmains.com · game content © HoYoverse
       </footer>
     </div>
   );

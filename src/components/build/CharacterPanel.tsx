@@ -39,9 +39,9 @@ export function CharacterPanel({
             {char.rarity}★ · {char.element} · {WEAPON_TYPE_LABELS[char.weapon] ?? char.weapon} · Ascension stat: {ascKey ? STAT_LABELS[ascKey] : "–"}
           </span>
           {char.unreleased && (
-            <div className="betanote small">Unreleased character – stats and talents come from the lunaris beta data and may still change.</div>
+            <div className="betanote small" title="Stats and talents come from the lunaris beta data and may still change.">Unreleased – beta data</div>
           )}
-          {talentPriority?.length ? <div className="small kqmprio" title="Talent priority from the KQM Quick Guide">KQM talent priority: {talentPriority.join(" · ")}</div> : null}
+          {talentPriority?.length ? <div className="small kqmprio" title="Talent priority from the KQM Quick Guide">Talents: {talentPriority.join(" · ")}</div> : null}
         </div>
         <div className="guidelinks right">
           {guide?.full && <a href={guide.full} target="_blank" rel="noreferrer" title="Full character guide on keqingmains.com">KQM guide ↗</a>}

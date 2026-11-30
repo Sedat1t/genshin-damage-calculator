@@ -5,6 +5,7 @@ import type { TeamMember } from "../../calc/teamBuffs";
 import { AMP_LABELS, TRANSFORMATIVE, type AmpReaction, type Enemy } from "../../calc/damageFormula";
 import { computeRotation, memberRows, newActionId, rotationFromKqm, suggestRotation, type RotationAction, type RotationState } from "../../calc/rotation";
 import { matchingRotations, type KqmData } from "../../sources/kqmGuides";
+import { Info } from "../common/Info";
 import { ELEMENT_COLORS, ELEMENT_LABELS } from "../../model/statKeys";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -69,11 +70,7 @@ export function RotationPanel({
 
   return (
     <section className="panel rotation">
-      <h2>Rotation & DPS</h2>
-      <p className="muted small">
-        List which attacks land how often in one rotation. Damage per hit comes from the talent multipliers (lunaris.moe)
-        and the team's stats. lunaris has no frame data, so you set the rotation length yourself.
-      </p>
+      <h2>Rotation & DPS <Info text="List which attacks land how often in one rotation. Damage per hit comes from the talent multipliers (lunaris.moe) and the team's stats. There is no frame data, so you set the rotation length yourself." /></h2>
 
       <div className="summary">
         <div className="big">
@@ -199,19 +196,19 @@ export function RotationPanel({
               {chosen.rot.team && <div className="muted small">Team: {chosen.rot.team}</div>}
               <code>{chosen.rot.text}</code>
               {guideUrl(chosen.rot.guide) && (
-                <a href={guideUrl(chosen.rot.guide)} target="_blank" rel="noreferrer" className="small"> Open {charName(chosen.rot.guide)} guide on KQM ↗</a>
+                <a href={guideUrl(chosen.rot.guide)} target="_blank" rel="noreferrer" className="small">{charName(chosen.rot.guide)} guide ↗</a>
               )}
             </div>
             {applied && applied.text === chosen.rot.text && (
               <p className="hint small">
-                Imported.{applied.skipped.length > 0 && ` Skipped (not in your team): ${applied.skipped.join(", ")}.`}
-                {applied.unmapped.length > 0 && ` Not mapped: ${applied.unmapped.join(", ")}.`} Counts are inputs from the notation; summons, DoTs and
-                coordinated attacks that hit several times need their count adjusted. Set the rotation length above.
+                Imported.{applied.skipped.length > 0 && ` Skipped: ${applied.skipped.join(", ")}.`}
+                {applied.unmapped.length > 0 && ` Not mapped: ${applied.unmapped.join(", ")}.`}{" "}
+                <Info text="Counts are button presses from the notation. Summons, DoTs and coordinated attacks that hit several times need their count raised. Set the rotation length above." />
               </p>
             )}
           </>
         ) : (
-          <p className="muted small">No KQM sample rotation contains at least two of your team members{kqm ? "" : " (run npm run data:kqm)"}.</p>
+          <p className="muted small">No matching KQM rotation for this team.</p>
         )}
       </div>
 

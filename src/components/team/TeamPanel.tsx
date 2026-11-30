@@ -1,5 +1,6 @@
 import type { CharacterData } from "../../model/types";
 import { ELEMENT_COLORS, lunarisElement } from "../../model/statKeys";
+import { Info } from "../common/Info";
 import { hasSupportKit } from "../../calc/teamBuffs";
 import { characterIcon } from "../../model/assets";
 
@@ -20,8 +21,7 @@ export function TeamPanel({
 }) {
   return (
     <section className="panel">
-      <h2>Team</h2>
-      <p className="muted small">Click a slot to edit that character. Click the active slot again to swap it.</p>
+      <h2>Team <Info text="Click a slot to edit that character. Click the active slot again to swap it." /></h2>
       <div className="team">
         {members.map((id, slot) => {
           const c = id ? characters.find((x) => x.id === id) : undefined;

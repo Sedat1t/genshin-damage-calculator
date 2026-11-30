@@ -96,7 +96,7 @@ export function KqmBuildAdvice({
             {build.sets.map((r, i) => {
               const have = r.ids.some((id) => (equippedSetIds.get(id) ?? 0) >= (r.pieces ?? 4));
               return (
-                <li key={i} className={have ? "current" : ""}>
+                <li key={i} className={have ? "current" : ""} title={r.note || undefined}>
                   <div className="rankhead">
                     <b>{r.name}</b>
                     {have && <span className="okc small">equipped</span>}
@@ -104,14 +104,13 @@ export function KqmBuildAdvice({
                       {onFilterSet && r.ids.map((id) => {
                         const key = keyOfSet(id);
                         return key ? (
-                          <button key={id} className="ghost small" onClick={() => onFilterSet(key)} title="Show only this set in the artifact dropdowns">
-                            Filter {sets.get(key)?.name}
+                          <button key={id} className="ghost small" onClick={() => onFilterSet(key)} title={`Show only ${sets.get(key)?.name} in the artifact lists`}>
+                            Filter
                           </button>
                         ) : null;
                       })}
                     </span>
                   </div>
-                  {r.note && <p className="muted small">{r.note}</p>}
                 </li>
               );
             })}

@@ -4,6 +4,7 @@ import type { BuildResult, BuildState } from "../../calc/evaluateBuild";
 import { STAT_LABELS, fmtStat } from "../../model/statKeys";
 import { effectValue } from "../../calc/characterStats";
 import type { TeamEffect } from "../../calc/teamBuffs";
+import { Info } from "../common/Info";
 
 const PRESETS: { label: string; stats: Stats }[] = [
   { label: "Zhongli shield (RES −20%)", stats: { res_: 20 } },
@@ -30,12 +31,20 @@ function EffectRow({ e, state, value, onChange }: { e: Effect; state?: BuildStat
       ) : (
         <input type="checkbox" checked={v > 0} onChange={(ev) => onChange(ev.target.checked ? 1 : 0)} />
       )}
-      <div>
-        <div>{e.label}</div>
-        {statText && <small className="muted">{statText}{e.maxStacks ? " (per stack)" : ""}</small>}
-        {e.note && <small className="hint"> · {e.note}</small>}
-        {e.team && <small className="tag">Team</small>}
-      </div>
+      {e.note ? (
+        // auto-detected from a description: show the stat change, full sentence on hover
+        <div title={`${e.label}\n\n(${e.note})`}>
+          <div>{statText || e.label}{e.maxStacks ? " per stack" : ""} <small className="hint">auto</small></div>
+          <small className="muted">{e.label.split(":")[0]}</small>
+          {e.team && <small className="tag">Team</small>}
+        </div>
+      ) : (
+        <div>
+          <div>{e.label}</div>
+          {statText && <small className="muted">{statText}{e.maxStacks ? " per stack" : ""}</small>}
+          {e.team && <small className="tag">Team</small>}
+        </div>
+      )}
     </div>
   );
 }
@@ -74,8 +83,7 @@ export function BuffsPanel({
     <>
       {teamEffects.length > 0 && (
         <section className="panel">
-          <h2>Team buffs</h2>
-          <p className="muted small">Resonance, support kits (values from lunaris talent data) and party-wide effects from teammates' sets/weapons.</p>
+          <h2>Team buffs <Info text="Elemental resonance, support kits (values from lunaris talent data) and party-wide effects from teammates' sets and weapons." /></h2>
           {[...teamGroups.entries()].map(([src, list]) => (
             <div key={src} className="group">
               <div className="grouphead"><b>{src}</b></div>
@@ -96,7 +104,7 @@ export function BuffsPanel({
               <b>{g.name} ({g.pieces})</b>
             </div>
             {g.effects.map((e) => <EffectRow key={e.id} e={e} state={build.effectState} onChange={(v) => set(e.id, v)} />)}
-            {!g.automated && <p className="muted small">Not modeled automatically. Add the effect under "Custom buffs" if needed:<br />{g.description}</p>}
+            {!g.automated && <p className="muted small" title={g.description}>Not modeled – use Custom buffs <Info text={g.description} /></p>}
           </div>
         ))}
       </section>
@@ -106,13 +114,12 @@ export function BuffsPanel({
         {!result.weapon?.passive && <p className="muted">No passive.</p>}
         {weaponEffects.map((e) => <EffectRow key={e.id} e={e} state={build.effectState} onChange={(v) => set(e.id, v)} />)}
         {result.weapon?.passive && weaponEffects.length === 0 && (
-          <p className="muted small">No simple stat effects detected. Add the effect under "Custom buffs" if needed.</p>
+          <p className="muted small">No stat effects detected.</p>
         )}
       </section>
 
       <section className="panel">
-        <h2>Custom buffs</h2>
-        <p className="muted small">Team buffs, character passives, constellations etc. Percent values in %. "Base DMG Multiplier" scales only the talent part (e.g. 50 = ×1.5), "Flat DMG" is added before DMG Bonus.</p>
+        <h2>Custom buffs <Info text={'For team buffs, passives, constellations etc. Percent values in %. "Base DMG Multiplier" scales only the talent part (50 = ×1.5); "Flat DMG" is added before DMG Bonus.'} /></h2>
         {Object.entries(build.customBuffs).filter(([, v]) => v !== 0).map(([k, v]) => (
           <div key={k} className="buff">
             <span>{STAT_LABELS[k] ?? k}</span>

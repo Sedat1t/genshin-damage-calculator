@@ -44,3 +44,11 @@ ol.ranked p { margin: 2px 0 0; }
 /* Unreleased (beta) content */
 .beta { background: #3b2350; color: #d6a8ff; border-radius: 4px; padding: 0 5px; font-size: 10px; margin-left: 4px; font-weight: 500; }
 .betanote { color: #d6a8ff; margin-top: 2px; }
+
+/* Hover explanations instead of long text */
+.info { color: var(--muted); font-size: 12px; font-weight: 400; cursor: help; margin-left: 4px; }
+.info:hover { color: var(--accent); }
+details.passive { margin-top: 8px; }
+details.passive summary { font-size: 12px; }
+details.passive p { margin: 4px 0 0; }
+ol.ranked li[title] { cursor: help; }

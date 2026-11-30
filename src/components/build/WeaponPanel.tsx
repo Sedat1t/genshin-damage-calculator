@@ -56,7 +56,12 @@ export function WeaponPanel({
           </select>
         </label>
       </div>
-      {weapon?.passive && <p className="muted small"><b>{weapon.passive.name}:</b> {weapon.passive.refinements[String(build.refinement)]?.description}</p>}
+      {weapon?.passive && (
+        <details className="passive">
+          <summary>Passive: {weapon.passive.name}</summary>
+          <p className="muted small">{weapon.passive.refinements[String(build.refinement)]?.description}</p>
+        </details>
+      )}
     </section>
   );
 }

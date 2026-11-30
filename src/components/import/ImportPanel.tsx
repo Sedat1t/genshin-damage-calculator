@@ -25,7 +25,7 @@ export function ImportPanel({ good, onImport, onClear }: { good: GoodData | null
           <span className="muted"> · source: {good.source || "unknown"}</span>
         </p>
       ) : (
-        <p className="muted">Export your inventory in GOOD format (e.g. from Genshin Optimizer, Inventory Kamera or Irminsul).</p>
+        <p className="muted">GOOD export, e.g. from Genshin Optimizer.</p>
       )}
       <div className="row">
         <button onClick={() => fileRef.current?.click()}>Choose JSON file</button>

@@ -28,7 +28,7 @@ export function KqmWeaponRanking({
       </h2>
       <ol className="ranked">
         {build.weapons.map((r, i) => (
-          <li key={i} className={current && r.ids.includes(current) ? "current" : ""}>
+          <li key={i} className={current && r.ids.includes(current) ? "current" : ""} title={r.note || undefined}>
             <div className="rankhead">
               <b>{r.name}</b>
               <span className="equips">
@@ -40,7 +40,6 @@ export function KqmWeaponRanking({
                 ))}
               </span>
             </div>
-            {r.note && <p className="muted small">{r.note}</p>}
           </li>
         ))}
       </ol>

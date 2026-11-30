@@ -3,6 +3,7 @@ import type { ArtifactSetData, GoodArtifact, SlotKey } from "../../model/types";
 import { SLOTS } from "../../model/types";
 import { STAT_LABELS, fmtStat, mainStatValue } from "../../model/statKeys";
 import { RarityChips } from "../common/Filters";
+import { Info } from "../common/Info";
 import { artifactIcon } from "../../model/assets";
 
 const SLOT_LABELS: Record<SlotKey, string> = {
@@ -82,14 +83,14 @@ export function ArtifactPanel({
     return (
       <section className="panel">
         <h2>Artifacts</h2>
-        <p className="muted">Import a GOOD export to use your artifacts. Without artifacts you can enter stats under "Custom buffs" on the right.</p>
+        <p className="muted">Import a GOOD export to use your artifacts.</p>
       </section>
     );
   }
 
   return (
     <section className="panel">
-      <h2>Artifacts</h2>
+      <h2>Artifacts <Info text="Filters apply to the lists below; equipped pieces stay selected. Sorted by crit value (CV = 2×CRIT Rate + CRIT DMG)." /></h2>
       <div className="artfilters">
         <select value={setFilter} onChange={(e) => setSetFilter(e.target.value)}>
           <option value="">All sets</option>
@@ -103,7 +104,6 @@ export function ArtifactPanel({
         <label className="check"><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} /> Unequipped only</label>
         {filtered && <button className="ghost small" onClick={() => { setSetFilter(""); setRarity(null); setMainFilter(""); setFreeOnly(false); }}>Clear filters</button>}
       </div>
-      <p className="muted small">Filters apply to the dropdowns below; equipped pieces stay selected. Sorted by crit value (CV = 2×CR + CD).</p>
       <div className="artifacts">
         {SLOTS.map((slot) => {
           const cur = artifacts.find((a) => a.id === selected[slot]);
