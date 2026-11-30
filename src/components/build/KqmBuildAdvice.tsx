@@ -2,6 +2,7 @@ import type { ArtifactSetData, GoodArtifact, SlotKey, Stats } from "../../model/
 import { erLowerBound, statKeysFromText, type KqmBuild } from "../../sources/kqmGuides";
 import { STAT_LABELS } from "../../model/statKeys";
 import { KqmSource } from "./KqmSource";
+import { Info } from "../common/Info";
 
 const SLOT_OF: Record<string, SlotKey> = { sands: "sands", goblet: "goblet", circlet: "circlet" };
 
@@ -96,9 +97,10 @@ export function KqmBuildAdvice({
             {build.sets.map((r, i) => {
               const have = r.ids.some((id) => (equippedSetIds.get(id) ?? 0) >= (r.pieces ?? 4));
               return (
-                <li key={i} className={have ? "current" : ""} title={r.note || undefined}>
+                <li key={i} className={have ? "current" : ""}>
                   <div className="rankhead">
                     <b>{r.name}</b>
+                    {r.note && <Info text={r.note} />}
                     {have && <span className="okc small">equipped</span>}
                     <span className="equips">
                       {onFilterSet && r.ids.map((id) => {

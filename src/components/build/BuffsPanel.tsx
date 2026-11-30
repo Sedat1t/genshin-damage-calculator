@@ -33,8 +33,11 @@ function EffectRow({ e, state, value, onChange }: { e: Effect; state?: BuildStat
       )}
       {e.note ? (
         // auto-detected from a description: show the stat change, full sentence on hover
-        <div title={`${e.label}\n\n(${e.note})`}>
-          <div>{statText || e.label}{e.maxStacks ? " per stack" : ""} <small className="hint">auto</small></div>
+        <div>
+          <div>
+            {statText || e.label}{e.maxStacks ? " per stack" : ""} <small className="hint">auto</small>
+            <Info text={`${e.label} (${e.note})`} />
+          </div>
           <small className="muted">{e.label.split(":")[0]}</small>
           {e.team && <small className="tag">Team</small>}
         </div>
@@ -104,7 +107,7 @@ export function BuffsPanel({
               <b>{g.name} ({g.pieces})</b>
             </div>
             {g.effects.map((e) => <EffectRow key={e.id} e={e} state={build.effectState} onChange={(v) => set(e.id, v)} />)}
-            {!g.automated && <p className="muted small" title={g.description}>Not modeled – use Custom buffs <Info text={g.description} /></p>}
+            {!g.automated && <p className="muted small">Not modeled – use Custom buffs <Info text={g.description} /></p>}
           </div>
         ))}
       </section>
