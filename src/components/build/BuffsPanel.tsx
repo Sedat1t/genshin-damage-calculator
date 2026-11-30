@@ -14,6 +14,7 @@ const PRESETS: { label: string; stats: Stats }[] = [
   { label: "Millelith 4pc in party (ATK +20%)", stats: { atk_: 20 } },
   { label: "Superconduct (Physical RES −40%)", stats: { physical_res_: 40 } },
   { label: "Xingqiu C4 (Skill Base DMG ×1.5)", stats: { skill_baseMult_: 50 } },
+  { label: "Moonsign team bonus (Lunar DMG up to +36%)", stats: { lunar_dmg_: 36 } },
   { label: "Lisa A4 (enemy DEF −15%)", stats: { def_red_: 15 } },
   { label: "Nahida C2 (enemy DEF −30%)", stats: { def_red_: 30 } },
   { label: "Mona C1 (Vaporize +15%, Swirl/EC +15%)", stats: { vaporize_dmg_: 15, swirl_dmg_: 15, electrocharged_dmg_: 15 } },

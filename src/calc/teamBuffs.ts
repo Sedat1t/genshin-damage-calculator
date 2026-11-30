@@ -173,14 +173,25 @@ const SUPPORTS: Record<string, (c: SupportCtx) => SupportEffect[]> = {
     const ratio = pct(c.mv("burst", /Bloom, Hyperbloom, and Burgeon DMG Increase/i), 499.97);
     const flat = (ratio / 100) * em;
     const shred = pct(c.mv("skill", /Elemental RES Decrease/i), 25);
+    const lbRatio = pct(c.mv("burst", /^Lunar-Bloom DMG Increase/i), 400.03);
+    const lbFlat = (lbRatio / 100) * em;
     return [
       {
         key: "q", includeSelf: true, defaultOn: true,
         stats: { bloom_dmgInc: flat, hyperbloom_dmgInc: flat, burgeon_dmgInc: flat },
         label: `Burst (Pale Hymn): Bloom/Hyperbloom/Burgeon +${Math.round(flat)} DMG per hit (${ratio}% of ${Math.round(em)} EM)`,
       },
+      {
+        key: "qlb", includeSelf: true, defaultOn: true,
+        stats: { lunarbloom_dmgInc: lbFlat },
+        label: `Burst (Pale Hymn): Lunar-Bloom +${Math.round(lbFlat)} DMG per hit (${lbRatio}% of ${Math.round(em)} EM)`,
+      },
       { key: "e", includeSelf: true, defaultOn: true, stats: { dendro_res_: shred, hydro_res_: shred }, label: `Skill: enemy Dendro/Hydro RES −${shred}%` },
     ];
+  },
+  Columbina: (c): SupportEffect[] => {
+    const bonus = pct(c.mv("burst", /Lunar Reaction DMG Bonus/i), 40);
+    return [{ key: "q", includeSelf: true, defaultOn: true, stats: { lunar_dmg_: bonus }, label: `Burst (Lunar Domain): Lunar Reaction DMG +${bonus}%` }];
   },
   Nahida: () => [{
     key: "q", includeSelf: true, defaultOn: true, stats: {}, label: "Shrine of Maya: EM + 25% of the highest party EM (max 250)",

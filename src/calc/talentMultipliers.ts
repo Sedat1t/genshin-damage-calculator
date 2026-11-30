@@ -1,4 +1,5 @@
 import type { AttackType, CharacterData, Element } from "../model/types";
+import type { LunarType } from "./damageFormula";
 
 export type ScalingStat = "atk" | "hp" | "def" | "eleMas";
 
@@ -19,6 +20,26 @@ export interface TalentRow {
   /** Hinweis, z. B. "pro Stack" – die Zeile zeigt dann den Schaden für 1 Einheit */
   note?: string;
   raw: string;
+  /** damage that counts as Lunar-Bloom/-Charged/-Crystallize DMG (own formula, see directLunarDamage) */
+  lunar?: LunarType;
+}
+
+/**
+ * Talent parts that the game treats as Lunar DMG but whose label doesn't say so.
+ * Sources: talent descriptions (lunaris) and the KQM guides (e.g. Nefer: "the damage dealt by the shade is
+ * considered Lunar-Bloom DMG").
+ */
+const LUNAR_ROWS: Record<string, { talent: TalentRow["talent"]; label: RegExp; type: LunarType }[]> = {
+  Lauma: [{ talent: "skill", label: /^2-Hit Hold DMG$/i, type: "lunarbloom" }],
+  Nefer: [{ talent: "skill", label: /^Phantasm Performance .*\(Shades\)/i, type: "lunarbloom" }],
+  Columbina: [{ talent: "normal", label: /^Moondew Cleanse/i, type: "lunarbloom" }],
+  Flins: [{ talent: "burst", label: /Phase|Thunderous Symphony DMG$/i, type: "lunarcharged" }],
+};
+
+export function lunarTypeOf(charName: string, talent: TalentRow["talent"], label: string): LunarType | undefined {
+  const fromLabel = label.match(/Lunar-(Bloom|Charged|Crystallize) DMG/i);
+  if (fromLabel && !/bonus|increase/i.test(label)) return `lunar${fromLabel[1].toLowerCase()}` as LunarType;
+  return LUNAR_ROWS[charName]?.find((r) => r.talent === talent && r.label.test(label))?.type;
 }
 
 const STAT_WORDS: [RegExp, ScalingStat][] = [
@@ -143,6 +164,7 @@ export function talentRows(c: CharacterData, levels: { normal: number; skill: nu
           hits,
           note,
           raw: alt,
+          lunar: lunarTypeOf(c.name, talent, label),
         });
       });
     }

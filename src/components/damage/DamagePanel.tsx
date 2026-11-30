@@ -4,8 +4,8 @@ import { ELEMENTS } from "../../model/types";
 import type { BuildState } from "../../calc/evaluateBuild";
 import { constellationTalentBoost, defaultElement, talentRows } from "../../calc/talentMultipliers";
 import {
-  AMP_LABELS, TRANSFORMATIVE, hitDamage, levelMultiplier, sumResults, transformativeDamage,
-  type AmpReaction, type Enemy,
+  AMP_LABELS, LUNAR, TRANSFORMATIVE, directLunarDamage, hitDamage, levelMultiplier, sumResults, transformativeDamage,
+  type AmpReaction, type Enemy, type LunarType,
 } from "../../calc/damageFormula";
 import { ELEMENT_COLORS, ELEMENT_LABELS } from "../../model/statKeys";
 import { hasSupportKit } from "../../calc/teamBuffs";
@@ -31,6 +31,8 @@ export function DamagePanel({
   const [reaction, setReaction] = useState<AmpReaction>("none");
   const [infusion, setInfusion] = useState<Element | "none">("none");
   const [overrides, setOverrides] = useState<Record<string, Element>>({});
+  // per row: "normal" or a Lunar type (default: detected from the talent data)
+  const [typeOverrides, setTypeOverrides] = useState<Record<string, LunarType | "normal">>({});
   const [swirlEl, setSwirlEl] = useState<Element>("pyro");
 
   const boost = constellationTalentBoost(char, build.constellation);
@@ -42,11 +44,15 @@ export function DamagePanel({
   const rows = useMemo(() => talentRows(char, levels), [char, levels.normal, levels.skill, levels.burst]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const computed = rows.map((row) => {
-    const element = overrides[row.id] ?? defaultElement(row, char, charElement, infusion);
+    const chosen = typeOverrides[row.id] ?? row.lunar ?? "normal";
+    const lunar = chosen === "normal" ? undefined : chosen;
+    const element = lunar ? LUNAR[lunar].element : overrides[row.id] ?? defaultElement(row, char, charElement, infusion);
     const results = row.hits.map((hit) =>
-      hitDamage(hit, { stats, charLevel: build.level, enemy, attackType: row.attackType, element, reaction }),
+      lunar
+        ? directLunarDamage(hit, { stats, enemy }, lunar)
+        : hitDamage(hit, { stats, charLevel: build.level, enemy, attackType: row.attackType, element, reaction }),
     );
-    return { row, element, total: sumResults(results), perHit: results };
+    return { row, element, lunar, total: sumResults(results), perHit: results };
   });
 
   const lm = levelMultiplier(build.level);
@@ -104,18 +110,31 @@ export function DamagePanel({
                 </tr>
               </thead>
               <tbody>
-                {list.map(({ row, element, total, perHit }) => (
+                {list.map(({ row, element, lunar, total, perHit }) => (
                   <tr key={row.id} className={reaction !== "none" && !total.reactionApplied ? "dim" : ""}>
                     <td title={`Multiplier: ${row.raw}`}>
                       {row.label}
+                      {lunar && <small className="lunar" title={`Counts as ${LUNAR[lunar].label} DMG`}>{LUNAR[lunar].short}</small>}
                       {row.hits.length > 1 && <small className="muted"> · {row.hits.length} hits</small>}
                       {row.note && <small className="hint"> · {row.note}</small>}
                       {perHit.length > 1 && <div className="muted small">{perHit.map((h) => fmt(h.avg)).join(" + ")} (avg)</div>}
                     </td>
                     <td>
-                      <select className="elsel" style={{ color: ELEMENT_COLORS[element] }} value={element}
-                        onChange={(e) => setOverrides({ ...overrides, [row.id]: e.target.value as Element })}>
+                      <select className="elsel" style={{ color: ELEMENT_COLORS[element] }}
+                        value={lunar ?? element}
+                        title={lunar ? `${LUNAR[lunar].label} DMG: no DEF, no regular DMG Bonus` : undefined}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (v in LUNAR) setTypeOverrides({ ...typeOverrides, [row.id]: v as LunarType });
+                          else {
+                            setTypeOverrides({ ...typeOverrides, [row.id]: "normal" });
+                            setOverrides({ ...overrides, [row.id]: v as Element });
+                          }
+                        }}>
                         {ELEMENTS.map((e) => <option key={e} value={e}>{ELEMENT_LABELS[e]}</option>)}
+                        <optgroup label="Lunar DMG">
+                          {(Object.keys(LUNAR) as LunarType[]).map((t) => <option key={t} value={t}>{LUNAR[t].label}</option>)}
+                        </optgroup>
                       </select>
                     </td>
                     <td className="r">{fmt(total.nonCrit)}</td>
@@ -150,12 +169,20 @@ export function DamagePanel({
               const r = transformativeDamage(d, { stats, charLevel: build.level, enemy, swirlElement: swirlEl });
               return (
                 <tr key={d.key}>
-                  <td title={d.note}>{d.label}{d.note && <small className="hint"> · approximation</small>}</td>
+                  <td>{d.label}{d.note && <Info text={d.note} />}</td>
                   <td className="r">{fmt(r.nonCrit)}</td>
                   <td className="r strong">{fmt(r.avg)}</td>
                 </tr>
               );
             })}
+            <tr>
+              <td>
+                Lunar-Bloom (reaction)
+                <Info text="The Lunar-Bloom reaction itself deals no damage – it only creates Verdant Dew. Lunar-Bloom damage comes from talent hits that count as Lunar-Bloom DMG (marked LB above), e.g. Lauma's hold Skill, Nefer's Shades, Columbina's Moondew Cleanse." />
+              </td>
+              <td className="r muted">–</td>
+              <td className="r muted">–</td>
+            </tr>
           </tbody>
         </table>
         {lm.estimated && <p className="hint small">The reaction level multiplier above Lv. 90 is unknown; the Lv. 90 value is used.</p>}

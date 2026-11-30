@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { Element } from "../../model/types";
 import { ELEMENTS } from "../../model/types";
 import type { TeamMember } from "../../calc/teamBuffs";
-import { AMP_LABELS, TRANSFORMATIVE, type AmpReaction, type Enemy } from "../../calc/damageFormula";
+import { AMP_LABELS, LUNAR, TRANSFORMATIVE, type AmpReaction, type Enemy, type LunarType } from "../../calc/damageFormula";
 import { computeRotation, memberRows, newActionId, rotationFromKqm, suggestRotation, type RotationAction, type RotationState } from "../../calc/rotation";
 import { matchingRotations, type KqmData } from "../../sources/kqmGuides";
 import { Info } from "../common/Info";
@@ -146,8 +146,22 @@ export function RotationPanel({
                 </td>
                 <td>
                   {a.kind === "talent" ? (
-                    <select value={a.reaction} onChange={(e) => update(a.id, { reaction: e.target.value as AmpReaction })}>
+                    <select
+                      value={(() => {
+                        const detected = rows.find((r) => r.id === a.rowId)?.lunar;
+                        const lunar = a.lunar ?? detected ?? "normal";
+                        return lunar === "normal" ? a.reaction : lunar;
+                      })()}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v in LUNAR) update(a.id, { lunar: v as LunarType, reaction: "none" });
+                        else update(a.id, { lunar: "normal", reaction: v as AmpReaction });
+                      }}
+                    >
                       {Object.entries(AMP_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                      <optgroup label="Counts as Lunar DMG">
+                        {(Object.keys(LUNAR) as LunarType[]).map((t) => <option key={t} value={t}>{LUNAR[t].label}</option>)}
+                      </optgroup>
                     </select>
                   ) : a.reactionKey === "swirl" ? (
                     <select value={rotation.swirlElement} onChange={(e) => onChange({ ...rotation, swirlElement: e.target.value as Element })}>

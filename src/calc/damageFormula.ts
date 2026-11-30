@@ -14,10 +14,17 @@ const LEVEL_MULT = [
   1109.9976, 1142.9766, 1176.3695, 1210.1844, 1253.8357, 1288.9528, 1325.4841, 1363.4569, 1405.0974, 1446.8535,
 ];
 
-/** Für Level > 90 sind die Werte unbekannt; wir verwenden den Wert von Lv. 90. */
+/** Known values above Lv. 90 (KQM Lunar Reaction Guide); levels in between are interpolated. */
+const LEVEL_MULT_HIGH: Record<number, number> = { 90: 1446.85, 95: 1561.47, 100: 1674.81 };
+
 export function levelMultiplier(level: number): { value: number; estimated: boolean } {
-  const l = Math.max(1, Math.round(level));
-  return { value: LEVEL_MULT[Math.min(l, 90) - 1], estimated: l > 90 };
+  const l = Math.max(1, Math.min(100, Math.round(level)));
+  if (l <= 90) return { value: LEVEL_MULT[l - 1], estimated: false };
+  if (LEVEL_MULT_HIGH[l]) return { value: LEVEL_MULT_HIGH[l], estimated: false };
+  const lo = l < 95 ? 90 : 95;
+  const hi = lo + 5;
+  const t = (l - lo) / 5;
+  return { value: LEVEL_MULT_HIGH[lo] + (LEVEL_MULT_HIGH[hi] - LEVEL_MULT_HIGH[lo]) * t, estimated: true };
 }
 
 export interface Enemy {
@@ -175,6 +182,8 @@ export interface TransformativeDef {
   canCrit?: boolean;
   /** Formel für den EM-Bonus */
   em: "transformative" | "lunar";
+  /** weight of the (single) contributor for lunar reactions (KQM: highest contributor counts 60 %) */
+  weight?: number;
   note?: string;
 }
 
@@ -190,14 +199,72 @@ export const TRANSFORMATIVE: TransformativeDef[] = [
   { key: "burgeon", label: "Burgeon", coef: 3.0, element: "dendro", em: "transformative" },
   {
     key: "lunarcharged",
-    label: "Lunar-Charged",
-    coef: 1.8,
+    label: "Lunar-Charged (reaction)",
+    coef: 3,
+    weight: 0.6,
     element: "electro",
     canCrit: true,
     em: "lunar",
-    note: "Approximation: base 1.8 × level multiplier, EM bonus 6·EM/(EM+2000), can crit.",
+    note: "KQM: 3 × level multiplier × (1 + base bonus) × (1 + 6·EM/(EM+2000) + bonus), can crit. Shown for this character as the highest contributor (60 %); other contributors add 30 % / 5 % / 5 % of their own value.",
+  },
+  {
+    key: "lunarcrystallize",
+    label: "Lunar-Crystallize (reaction)",
+    coef: 1.6,
+    weight: 0.6,
+    element: "geo",
+    canCrit: true,
+    em: "lunar",
+    note: "KQM: like Lunar-Charged with 1.6 instead of 3. Shown as the highest contributor (60 %).",
   },
 ];
+
+// ---------- Direct Lunar damage (talents that are "considered Lunar-… DMG") ----------
+
+export type LunarType = "lunarbloom" | "lunarcharged" | "lunarcrystallize";
+
+export const LUNAR: Record<LunarType, { label: string; short: string; mult: number; element: Element }> = {
+  lunarbloom: { label: "Lunar-Bloom", short: "LB", mult: 1, element: "dendro" },
+  lunarcharged: { label: "Lunar-Charged", short: "LC", mult: 3, element: "electro" },
+  lunarcrystallize: { label: "Lunar-Crystallize", short: "LCr", mult: 1.6, element: "geo" },
+};
+
+/** Lunar bonuses: reaction bonus (own + "all lunar"), base DMG bonus, flat additive DMG, elevation. */
+function lunarBonuses(s: Stats, type: LunarType) {
+  return {
+    reaction: ((s[`${type}_dmg_`] ?? 0) + (s.lunar_dmg_ ?? 0)) / 100,
+    base: ((s[`${type}_base_`] ?? 0) + (s.lunar_base_ ?? 0)) / 100,
+    flat: s[`${type}_dmgInc`] ?? 0,
+    elevation: ((s[`${type}_elev_`] ?? 0) + (s.lunar_elev_ ?? 0)) / 100,
+  };
+}
+
+export const lunarEmBonus = (em: number) => (6 * em) / (em + 2000);
+
+/**
+ * KQM Lunar Reaction Guide, direct Lunar damage:
+ * (Stat × Multiplier × typeMult × (1 + Base DMG Bonus) × (1 + EM Bonus + Reaction Bonus) + Additive) × CRIT × RES × (1 + Elevation)
+ * No DEF multiplier and no regular DMG Bonus (goblets, Furina …).
+ */
+export function directLunarDamage(hit: Hit, ctx: { stats: Stats; enemy: Enemy }, type: LunarType): DamageResult {
+  const s = ctx.stats;
+  const def = LUNAR[type];
+  const statVal = { atk: s.atk_total, hp: s.hp_total, def: s.def_total, eleMas: s.eleMas ?? 0 };
+  const base = hit.terms.reduce((a, t) => a + t.value * statVal[t.stat], 0) + hit.flat;
+  const b = lunarBonuses(s, type);
+  const resMult = resMultiplier(enemyRes(s, ctx.enemy, def.element));
+  const nonCrit = (base * def.mult * (1 + b.base) * (1 + lunarEmBonus(s.eleMas ?? 0) + b.reaction) + b.flat) * resMult * (1 + b.elevation);
+  const critRate = Math.max(0, Math.min(100, s.critRate_ ?? 0));
+  const critDmg = s.critDMG_ ?? 0;
+  return {
+    nonCrit,
+    crit: nonCrit * (1 + critDmg / 100),
+    avg: nonCrit * (1 + (critRate / 100) * (critDmg / 100)),
+    critRate,
+    critDmg,
+    reactionApplied: true,
+  };
+}
 
 export function transformativeDamage(def: TransformativeDef, ctx: { stats: Stats; charLevel: number; enemy: Enemy; swirlElement: Element }): DamageResult {
   const s = ctx.stats;
@@ -208,7 +275,13 @@ export function transformativeDamage(def: TransformativeDef, ctx: { stats: Stats
   const resMult = resMultiplier(enemyRes(s, ctx.enemy, element));
   // flat bonus (e.g. Lauma's Pale Hymn: +X% of her EM per hit) is added before RES
   const flat = s[`${def.key}_dmgInc`] ?? 0;
-  const nonCrit = (def.coef * lm * (1 + emBonus + (s[`${def.key}_dmg_`] ?? 0) / 100) + flat) * resMult;
+  let nonCrit: number;
+  if (def.em === "lunar") {
+    const b = lunarBonuses(s, def.key as LunarType);
+    nonCrit = (def.coef * lm * (1 + b.base) * (1 + emBonus + b.reaction) + b.flat) * resMult * (1 + b.elevation) * (def.weight ?? 1);
+  } else {
+    nonCrit = (def.coef * lm * (1 + emBonus + (s[`${def.key}_dmg_`] ?? 0) / 100) + flat) * resMult;
+  }
   const critRate = def.canCrit ? Math.max(0, Math.min(100, s.critRate_ ?? 0)) : 0;
   const critDmg = def.canCrit ? s.critDMG_ ?? 0 : 0;
   return {

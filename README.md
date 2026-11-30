@@ -124,6 +124,9 @@ src/
 
 - Schadensformel nach KQM: (Talent × Stat × Base-DMG-Multiplier + flacher Schaden) × (1 + DMG-Bonus) × Krit × DEF × RES × Verdampfen/Schmelzen
 - Verschärfen/Ausbreiten als flacher Zusatz; transformative Reaktionen mit Level-Multiplikator und EM-Bonus
+- Lunar-Reaktionen nach dem KQM Lunar Reaction Guide: Talentteile, die als Lunar-Bloom/-Charged/-Crystallize zählen
+  (z. B. Nefers Shades, Laumas Hold-Skill, Columbina), mit eigenem EM-Bonus 6·EM/(EM+2000), ohne DEF und ohne normalen DMG-Bonus;
+  Lunar-Charged/-Crystallize-Reaktion für den stärksten Beitragenden (60 %)
 - Team aus 4 Charakteren: Resonanz, Team-Effekte von Sets/Waffen, Support-Buffs mit Werten aus den lunaris-Talentdaten
 - Rotation & DPS: eigene Aktionen oder eine der ~1.500 KQM-Beispielrotationen
 
@@ -131,5 +134,5 @@ src/
 
 - Charakter-Passive und Konstellationen werden nicht automatisch angewendet → „Custom buffs“.
 - Waffenpassive werden aus dem englischen Text erkannt – bitte die Häkchen prüfen.
-- Reaktions-Level-Multiplikator über Lv. 90 ist unbekannt (Lv.-90-Wert wird verwendet); Mond-Reaktionen sind eine Näherung.
+- Reaktions-Level-Multiplikator: Lv. 95 und 100 laut KQM, Zwischenstufen interpoliert. Bei Lunar-Charged-Reaktionen zählt nur der gewählte Charakter als Beitragender.
 - Keine Frame-Daten: Die Rotationsdauer gibst du selbst ein. KQM-Notation zählt Eingaben, nicht Treffer von Beschwörungen/DoTs.

@@ -13,6 +13,10 @@ const multi = (...ks: string[]) => (n: number): Stats => Object.fromEntries(ks.m
 
 /** Reihenfolge wichtig: spezifische Muster zuerst, Treffer werden danach aus dem Text entfernt. */
 const PATTERNS: Pattern[] = [
+  // Lunar damage first, so "Lunar-Bloom DMG is increased" is not read as Bloom or general DMG
+  [new RegExp(`Lunar-(Bloom|Charged|Crystallize) (?:reaction )?DMG (?:is |will be )?${INC}${NUM}%`, "i"), (_n, m) => ({ [`lunar${m[1].toLowerCase()}_dmg_`]: num(m[2]) })],
+  [new RegExp(`Lunar Reaction DMG (?:is |will be )?${INC}${NUM}%`, "i"), pct("lunar_dmg_")],
+  [new RegExp(`(?<!-)\\b(Bloom|Hyperbloom|Burgeon) DMG (?:is |will be )?${INC}${NUM}%`, "i"), (_n, m) => ({ [`${m[1].toLowerCase()}_dmg_`]: num(m[2]) })],
   [new RegExp(`Elemental Burst CRIT Rate (?:by |\\+)${NUM}%`, "i"), pct("burst_critRate_")],
   [new RegExp(`Elemental Skill CRIT Rate (?:by |\\+)${NUM}%`, "i"), pct("skill_critRate_")],
   [new RegExp(`Normal and Charged Attack DMG ${INC}${NUM}%`, "i"), multi("normal_dmg_", "charged_dmg_")],
@@ -108,8 +112,8 @@ const SET_4PC: Record<string, SetEffectBuilder> = {
     on("4b", "After Skill: Pyro DMG +7.5% per stack", { pyro_dmg_: 7.5 }, true, { maxStacks: 3 }),
   ],
   ThunderingFury: () => [
-    on("4", "Overloaded/Electro-Charged/Superconduct/Hyperbloom +40%, Aggravate +20%", {
-      overloaded_dmg_: 40, electrocharged_dmg_: 40, superconduct_dmg_: 40, hyperbloom_dmg_: 40, aggravate_dmg_: 20,
+    on("4", "Overloaded/Electro-Charged/Superconduct/Hyperbloom +40%, Aggravate +20%, Lunar-Charged +20%", {
+      overloaded_dmg_: 40, electrocharged_dmg_: 40, superconduct_dmg_: 40, hyperbloom_dmg_: 40, aggravate_dmg_: 20, lunarcharged_dmg_: 20,
     }),
   ],
   ViridescentVenerer: () => [
@@ -149,8 +153,8 @@ const SET_4PC: Record<string, SetEffectBuilder> = {
   ],
   DesertPavilionChronicle: () => [on("4", "Charged Attack hits: Normal/Charged/Plunging +40%", { normal_dmg_: 40, charged_dmg_: 40, plunging_dmg_: 40 }, false)],
   FlowerOfParadiseLost: () => [
-    on("4a", "Bloom/Hyperbloom/Burgeon +40%", { bloom_dmg_: 40, hyperbloom_dmg_: 40, burgeon_dmg_: 40 }),
-    on("4b", "Stacks: +10% Bloom/Hyperbloom/Burgeon each", { bloom_dmg_: 10, hyperbloom_dmg_: 10, burgeon_dmg_: 10 }, true, { maxStacks: 4 }),
+    on("4a", "Bloom/Hyperbloom/Burgeon +40%, Lunar-Bloom +10%", { bloom_dmg_: 40, hyperbloom_dmg_: 40, burgeon_dmg_: 40, lunarbloom_dmg_: 10 }),
+    on("4b", "Stacks: +25% of those bonuses each", { bloom_dmg_: 10, hyperbloom_dmg_: 10, burgeon_dmg_: 10, lunarbloom_dmg_: 2.5 }, true, { maxStacks: 4 }),
   ],
   NymphsDream: () => [on("4", "Mirrored Nymph (3 stacks): ATK +25%, Hydro DMG +15%", { atk_: 25, hydro_dmg_: 15 }, true)],
   VourukashasGlow: () => [
@@ -175,6 +179,18 @@ const SET_4PC: Record<string, SetEffectBuilder> = {
   ScrollOfTheHeroOfCinderCity: () => [
     on("4a", "Party: Elemental DMG +12% (reaction element)", { elemental_dmg_: 12 }, false, { team: true }),
     on("4b", "Additionally in Nightsoul's Blessing: +28%", { elemental_dmg_: 28 }, false, { team: true }),
+  ],
+  NightOfTheSkysUnveiling: () => [
+    on("4a", "Gleaming Moon: Intent – CRIT Rate +30% (Ascendant Gleam; 15% at Nascent)", { critRate_: 30 }, true),
+    on("4b", "Party Lunar Reaction DMG +10% per different Gleaming Moon effect", { lunar_dmg_: 10 }, true, { maxStacks: 2, team: true }),
+  ],
+  SilkenMoonsSerenade: () => [
+    on("4a", "Gleaming Moon: Devotion – party EM +120 (Ascendant Gleam; 60 at Nascent)", { eleMas: 120 }, true, { team: true }),
+    on("4b", "Party Lunar Reaction DMG +10% per different Gleaming Moon effect", { lunar_dmg_: 10 }, true, { maxStacks: 2, team: true }),
+  ],
+  AubadeOfMorningstarAndMoon: () => [
+    on("4a", "Off-field: Lunar Reaction DMG +20%", { lunar_dmg_: 20 }, true),
+    on("4b", "Moonsign Ascendant Gleam: further +40%", { lunar_dmg_: 40 }, true),
   ],
   Lavawalker: () => [on("4", "Vs. enemies affected by Pyro: DMG +35%", { all_dmg_: 35 }, false)],
   Thundersoother: () => [on("4", "Vs. enemies affected by Electro: DMG +35%", { all_dmg_: 35 }, false)],

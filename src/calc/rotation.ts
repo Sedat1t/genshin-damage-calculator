@@ -3,7 +3,7 @@ import type { Element } from "../model/types";
 import type { TeamMember } from "./teamBuffs";
 import { constellationTalentBoost, defaultElement, talentRows, type TalentRow } from "./talentMultipliers";
 import { inputsToRows, parseKqmActions, type KqmRotation } from "../sources/kqmGuides";
-import { TRANSFORMATIVE, hitDamage, sumResults, transformativeDamage, type AmpReaction, type Enemy } from "./damageFormula";
+import { LUNAR, TRANSFORMATIVE, directLunarDamage, hitDamage, sumResults, transformativeDamage, type AmpReaction, type Enemy, type LunarType } from "./damageFormula";
 
 export interface RotationAction {
   id: string;
@@ -17,6 +17,8 @@ export interface RotationAction {
   reaction: AmpReaction;
   /** Element-Überschreibung (sonst Standard) */
   element?: Element;
+  /** Lunar DMG type; undefined = as detected for the talent row, "normal" = force regular damage */
+  lunar?: LunarType | "normal";
   count: number;
 }
 
@@ -77,9 +79,13 @@ export function computeRotation(members: TeamMember[], rot: RotationState, enemy
     }
     const row = rowsOf(m).find((r) => r.id === a.rowId);
     if (!row) return { action: a, label: "(attack not found)", element: null, total: 0, perUse: 0, valid: false };
-    const element = a.element ?? defaultElement(row, m.char, m.element, "none");
+    const lunarChoice = a.lunar ?? row.lunar ?? "normal";
+    const lunar = lunarChoice === "normal" ? undefined : lunarChoice;
+    const element = lunar ? LUNAR[lunar].element : a.element ?? defaultElement(row, m.char, m.element, "none");
     const res = sumResults(row.hits.map((hit) =>
-      hitDamage(hit, { stats, charLevel: m.build.level, enemy, attackType: row.attackType, element, reaction: a.reaction }),
+      lunar
+        ? directLunarDamage(hit, { stats, enemy }, lunar)
+        : hitDamage(hit, { stats, charLevel: m.build.level, enemy, attackType: row.attackType, element, reaction: a.reaction }),
     ));
     return { action: a, label: row.label, element, total: res.avg * a.count, perUse: res.avg, valid: true };
   });
