@@ -45,6 +45,7 @@ export function WeaponPicker({ weapons, selected, onSelect, ranks }: { weapons: 
             <img src={weaponIcon(current.icon)} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
             <span>
               <b className={current.rarity >= 5 ? "r5" : current.rarity === 4 ? "r4" : ""}>{current.name}</b>
+              {current.unreleased && <small className="beta">Beta</small>}
               <small className="muted"> · {"★".repeat(current.rarity)}</small>
             </span>
           </>
@@ -81,7 +82,7 @@ export function WeaponPicker({ weapons, selected, onSelect, ranks }: { weapons: 
                   <button className={`weaponrow ${w.id === selected ? "active" : ""}`} onClick={() => { onSelect(w.id); setOpen(false); }}>
                     <img src={weaponIcon(w.icon)} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
                     <span className="wname">
-                      <b className={w.rarity >= 5 ? "r5" : w.rarity === 4 ? "r4" : ""}>{w.name}</b>
+                      <b className={w.rarity >= 5 ? "r5" : w.rarity === 4 ? "r4" : ""}>{w.name}{w.unreleased && <small className="beta" title="Unreleased (beta data)">Beta</small>}</b>
                       <small className="muted">{w.passive?.name ?? ""}</small>
                       {ranks?.has(w.id) && <small className="kqmrank" title="Rank in the KQM Quick Guide">KQM #{ranks.get(w.id)}</small>}
                     </span>

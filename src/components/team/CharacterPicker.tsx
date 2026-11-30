@@ -20,6 +20,8 @@ export function CharacterPicker({
   const [element, setElement] = useState<Element | null>(null);
   const [rarity, setRarity] = useState<number | null>(null);
   const [weaponType, setWeaponType] = useState("");
+  const [showUnreleased, setShowUnreleased] = useState(true);
+  const hasUnreleased = characters.some((c) => c.unreleased);
 
   const list = useMemo(() => {
     const seen = new Set<string>();
@@ -32,13 +34,13 @@ export function CharacterPicker({
         seen.add(k);
         return true;
       })
-      .filter((c) => !onlyOwned || ownedIds.size === 0 || ownedIds.has(c.id))
+      .filter((c) => (c.unreleased ? showUnreleased : !onlyOwned || ownedIds.size === 0 || ownedIds.has(c.id)))
       .filter((c) => !ql || c.name.toLowerCase().includes(ql))
       .filter((c) => !element || lunarisElement(c.element) === element)
       .filter((c) => !rarity || c.rarity === rarity)
       .filter((c) => !weaponType || c.weapon === weaponType)
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [characters, q, onlyOwned, ownedIds, element, rarity, weaponType]);
+  }, [characters, q, onlyOwned, ownedIds, element, rarity, weaponType, showUnreleased]);
 
   const filtered = !!(q || element || rarity || weaponType);
 
@@ -61,6 +63,11 @@ export function CharacterPicker({
           <input type="checkbox" checked={onlyOwned} onChange={(e) => setOnlyOwned(e.target.checked)} /> Only from my inventory
         </label>
       )}
+      {hasUnreleased && (
+        <label className="check">
+          <input type="checkbox" checked={showUnreleased} onChange={(e) => setShowUnreleased(e.target.checked)} /> Show unreleased (beta)
+        </label>
+      )}
       {filtered && (
         <button className="ghost small" onClick={() => { setQ(""); setElement(null); setRarity(null); setWeaponType(""); }}>
           Clear filters
@@ -74,6 +81,7 @@ export function CharacterPicker({
               <button className={`charbtn ${selected === c.id ? "active" : ""}`} onClick={() => onSelect(c.id)}>
                 <img src={characterIcon(c.icon)} alt="" loading="lazy" />
                 <span>{c.name}{c.id.includes("_") ? ` (${c.element})` : ""}</span>
+                {c.unreleased && <small className="beta" title="Unreleased – data from the lunaris beta version, may change">Beta</small>}
                 <small className={c.rarity === 5 ? "r5" : "r4"}>{c.rarity}★</small>
                 <i className="dot" style={{ background: ELEMENT_COLORS[el] }} title={c.element} />
               </button>

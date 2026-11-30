@@ -53,7 +53,7 @@ export function EnemyPanel({ monsters, enemy, onChange }: { monsters: MonsterDat
         <option value="">Custom enemy (all RES 10%)</option>
         {monster && !list.includes(monster) && <option value={monster.id}>{monster.name}</option>}
         {list.map((m) => (
-          <option key={m.id} value={m.id}>{m.name} · {TYPE_LABELS[m.type] ?? m.type}</option>
+          <option key={m.id} value={m.id}>{m.name} · {TYPE_LABELS[m.type] ?? m.type}{m.unreleased ? " · unreleased" : ""}</option>
         ))}
       </select>
 

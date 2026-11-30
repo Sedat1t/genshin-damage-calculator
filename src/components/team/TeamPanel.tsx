@@ -31,6 +31,7 @@ export function TeamPanel({
                 <>
                   <img src={characterIcon(c.icon)} alt="" style={{ borderColor: ELEMENT_COLORS[lunarisElement(c.element)] }} />
                   <span className="tname">{c.name}</span>
+                  {c.unreleased && <small className="beta" title="Unreleased (beta data)">Beta</small>}
                   {hasSupportKit(c) && <span className="tag" title="This character's buffs are applied to the team automatically">Buffs</span>}
                   {guides?.[c.id] && (
                     <a className="guide" href={guides[c.id].full ?? guides[c.id].quick} target="_blank" rel="noreferrer"

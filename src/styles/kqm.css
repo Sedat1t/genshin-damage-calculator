@@ -40,3 +40,7 @@ ol.ranked p { margin: 2px 0 0; }
 .equips button { display: inline-flex; align-items: center; gap: 4px; }
 .equips button.active { border-color: var(--accent); color: var(--accent); }
 .equips img { width: 20px; height: 20px; }
+
+/* Unreleased (beta) content */
+.beta { background: #3b2350; color: #d6a8ff; border-radius: 4px; padding: 0 5px; font-size: 10px; margin-left: 4px; font-weight: 500; }
+.betanote { color: #d6a8ff; margin-top: 2px; }

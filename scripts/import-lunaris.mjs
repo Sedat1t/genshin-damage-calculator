@@ -6,6 +6,10 @@
 //         npm run data:lunaris -- --version 7.2.0
 //         npm run data:lunaris -- --lang de           (language of names/texts, default: en)
 //         npm run data:lunaris -- --only monsters     (reload one part: chars, weapons, sets, monsters)
+//         npm run data:lunaris -- --no-beta           (skip unreleased content from the beta version)
+//
+// Released content comes from the latest live version. Characters, weapons, sets and enemies that
+// only exist in the newest beta version are added with `unreleased: true` (data may still change).
 
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -56,12 +60,14 @@ async function mapLimit(items, fn) {
   return out.filter(Boolean);
 }
 
-// Lunaris listet auch Beta-Versionen (x.y.5z). Die Website selbst zeigt standardmäßig
-// nur Live-Versionen (dritte Stelle < 50), daher nehmen wir die neueste davon.
-function pickVersion(info) {
-  if (arg("version")) return arg("version");
-  const live = info.versions.filter((v) => Number(v.split(".")[2]) < 50);
-  return live[0] ?? info.version;
+// lunaris also lists beta versions (x.y.5z). The live version is the newest one below .50.
+const isBeta = (v) => Number(v.split(".")[2]) >= 50;
+function pickVersions(info) {
+  const live = arg("version") ?? info.versions.find((v) => !isBeta(v)) ?? info.version;
+  const newestBeta = info.versions.find(isBeta);
+  // only use a beta that is newer than the live version (same or later minor version)
+  const beta = args.includes("--no-beta") || !newestBeta || info.versions.indexOf(newestBeta) > info.versions.indexOf(live) ? null : newestBeta;
+  return { live, beta };
 }
 
 const stripColor = (s) => (s ?? "").replace(/<\/?color[^>]*>/g, "").replace(/\\n/g, "\n");
@@ -163,58 +169,72 @@ function compactMonster(id, list, d) {
   };
 }
 
+/**
+ * Loads one kind of data: every entry of the live list from the live version, plus entries that only
+ * exist in the beta list from the beta version (marked unreleased).
+ */
+async function importPart(label, listFile, detailDir, compact, versions) {
+  const liveList = await getJson(`${API}/${versions.live}/${listFile}`);
+  const betaList = versions.beta ? await getJson(`${API}/${versions.beta}/${listFile}`) : {};
+  const jobs = [
+    ...Object.entries(liveList).map(([id, entry]) => ({ id, entry, version: versions.live, unreleased: false })),
+    ...Object.entries(betaList).filter(([id]) => !(id in liveList)).map(([id, entry]) => ({ id, entry, version: versions.beta, unreleased: true })),
+  ];
+  const extra = jobs.filter((j) => j.unreleased).length;
+  console.log(`${label} (${Object.keys(liveList).length}${extra ? ` + ${extra} unreleased` : ""}) …`);
+  return mapLimit(jobs, async (j) => {
+    const item = compact(j.id, j.entry, await getJson(`${API}/${j.version}/${lang}/${detailDir}/${j.id}.json`));
+    return j.unreleased ? { ...item, unreleased: true } : item;
+  });
+}
+
 async function main() {
-  const version = pickVersion(await getJson(`${API}/version.json`));
-  console.log(`lunaris data version: ${version} (language: ${lang})`);
-  const base = `${API}/${version}`;
+  const versions = pickVersions(await getJson(`${API}/version.json`));
+  console.log(`lunaris data: live ${versions.live}${versions.beta ? `, unreleased from beta ${versions.beta}` : ""} (language: ${lang})`);
 
   const only = arg("only")?.split(",");
   const want = (part) => !only || only.includes(part);
   await mkdir(OUT, { recursive: true });
   const write = (name, data) => writeFile(path.join(OUT, name), JSON.stringify(data));
   const summary = [];
+  const count = (list, what) => {
+    const n = list.filter((x) => x.unreleased).length;
+    summary.push(`${list.length} ${what}${n ? ` (${n} unreleased)` : ""}`);
+  };
 
   if (want("chars")) {
-    const charList = await getJson(`${base}/charlist.json`);
-    console.log(`Characters (${Object.keys(charList).length}) …`);
-    const characters = await mapLimit(Object.entries(charList), async ([id, list]) =>
-      compactChar(id, list, await getJson(`${base}/${lang}/char/${id}.json`)),
-    );
+    const characters = await importPart("Characters", "charlist.json", "char", compactChar, versions);
     await write("characters.json", characters);
-    summary.push(`${characters.length} characters`);
+    count(characters, "characters");
   }
 
   if (want("weapons")) {
-    const weaponList = await getJson(`${base}/weaponlist.json`);
-    console.log(`Weapons (${Object.keys(weaponList).length}) …`);
-    const weapons = await mapLimit(Object.entries(weaponList), async ([id, list]) =>
-      compactWeapon(id, list, await getJson(`${base}/${lang}/weapon/${id}.json`)),
-    );
+    const weapons = await importPart("Weapons", "weaponlist.json", "weapon", compactWeapon, versions);
     await write("weapons.json", weapons);
-    summary.push(`${weapons.length} weapons`);
+    count(weapons, "weapons");
   }
 
   if (want("sets")) {
-    const setList = await getJson(`${base}/artifactlist.json`);
-    console.log(`Artifact sets (${Object.keys(setList).length}) …`);
-    const sets = await mapLimit(Object.keys(setList), async (id) => compactSet(id, await getJson(`${base}/${lang}/artifact/${id}.json`)));
+    const sets = await importPart("Artifact sets", "artifactlist.json", "artifact", (id, _entry, d) => compactSet(id, d), versions);
     await write("artifactSets.json", sets);
-    summary.push(`${sets.length} sets`);
+    count(sets, "sets");
   }
 
   if (want("monsters")) {
-    const monsterList = await getJson(`${base}/monsterlist.json`);
-    console.log(`Enemies (${Object.keys(monsterList).length}) …`);
-    const monsters = await mapLimit(Object.entries(monsterList), async ([id, list]) =>
-      compactMonster(id, list, await getJson(`${base}/${lang}/monster/${id}.json`)),
-    );
-    // Gegner ohne Werte (z. B. Tiere ohne Kampfdaten) weglassen
+    const monsters = await importPart("Enemies", "monsterlist.json", "monster", compactMonster, versions);
+    // drop enemies without combat stats (e.g. wildlife)
     const usable = monsters.filter((m) => m.hp.length && Object.keys(m.res).length);
     await write("monsters.json", usable);
-    summary.push(`${usable.length} enemies`);
+    count(usable, "enemies");
   }
 
-  await write("meta.json", { version, lang, importedAt: new Date().toISOString(), source: "https://lunaris.moe" });
+  await write("meta.json", {
+    version: versions.live,
+    betaVersion: versions.beta ?? undefined,
+    lang,
+    importedAt: new Date().toISOString(),
+    source: "https://lunaris.moe",
+  });
   console.log(`Done: ${summary.join(", ")} → ${OUT}`);
 }
 

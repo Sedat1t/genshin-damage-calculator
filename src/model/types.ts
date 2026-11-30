@@ -27,6 +27,8 @@ export interface CharacterData {
   skills: { normal: SkillData | null; skill: SkillData | null; burst: SkillData | null };
   passives: TextEntry[];
   constellations: TextEntry[];
+  /** only in the newest lunaris beta version – data may still change */
+  unreleased?: boolean;
 }
 
 export interface WeaponData {
@@ -39,6 +41,8 @@ export interface WeaponData {
   /** [level, atk, subStatValue] */
   stats: [number, number, number][];
   passive: { name: string; refinements: Record<string, { description: string; params: number[] }> } | null;
+  /** only in the newest lunaris beta version – data may still change */
+  unreleased?: boolean;
 }
 
 export interface ArtifactSetData {
@@ -48,6 +52,8 @@ export interface ArtifactSetData {
   rarity: number;
   bonus2: { description: string; params: number[] } | null;
   bonus4: { description: string; params: number[] } | null;
+  /** only in the newest lunaris beta version – data may still change */
+  unreleased?: boolean;
 }
 
 export interface MonsterData {
@@ -60,6 +66,8 @@ export interface MonsterData {
   hp: number[];
   /** nur gesetzt, wenn DEF von 5·Level+500 abweicht */
   def?: number[];
+  /** only in the newest lunaris beta version – data may still change */
+  unreleased?: boolean;
 }
 
 export interface GameData {
@@ -67,7 +75,7 @@ export interface GameData {
   weapons: WeaponData[];
   sets: ArtifactSetData[];
   monsters: MonsterData[];
-  meta: { version: string; lang: string; importedAt: string };
+  meta: { version: string; betaVersion?: string; lang: string; importedAt: string };
 }
 
 // ---------- GOOD-Format (Genshin Open Object Description) ----------

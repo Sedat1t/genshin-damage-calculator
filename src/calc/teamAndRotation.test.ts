@@ -62,6 +62,14 @@ describe("Team", () => {
     expect(buff.stats.eleMas).toBeCloseTo(0.25 * 115, 0);
   });
 
+  it("Unveröffentlichte Charaktere haben Werte und Talente", () => {
+    const beta = data.characters.filter((c) => c.unreleased);
+    for (const c of beta) {
+      expect(c.stats.find((r) => r[0] === 90)?.[3]).toBeGreaterThan(0);
+      expect(memberRows({ slot: 0, char: c, build: def(c) } as never).length).toBeGreaterThan(0);
+    }
+  });
+
   it("Gegnerdaten enthalten RES und HP", () => {
     const m = data.monsters.find((x) => x.name === "Ruin Scout")!;
     expect(m.res.physical).toBe(50);

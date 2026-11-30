@@ -11,7 +11,8 @@ export function ImportTab({ data, kqm, good, onImport, onClear }: { data: GameDa
       <section className="panel">
         <h2>Game data</h2>
         <p className="muted">
-          lunaris.moe v{data.meta.version} · imported {date(data.meta.importedAt)} · {data.characters.length} characters, {data.weapons.length} weapons,{" "}
+          lunaris.moe v{data.meta.version}
+          {data.meta.betaVersion && ` + unreleased content from beta v${data.meta.betaVersion}`} · imported {date(data.meta.importedAt)} · {data.characters.length} characters, {data.weapons.length} weapons,{" "}
           {data.sets.length} artifact sets, {data.monsters.length} enemies
         </p>
         <p className="muted small">Update after a game patch with <code>npm run data:lunaris</code>.</p>
