@@ -36,6 +36,15 @@ Optionen für `data:lunaris`: `-- --version 7.2.0` (bestimmte Version), `-- --on
 (nur ein Teil: `chars`, `weapons`, `sets`, `monsters`), `-- --lang de` (Sprache der Texte).
 Beta-Versionen (x.y.5z) werden standardmäßig übersprungen.
 
+## Online-Version (GitHub Pages)
+
+Die Seite läuft unter **https://sedat1t.github.io/genshin-damage-calculator/** – diesen Link kannst du weitergeben.
+Jeder Besucher importiert seinen eigenen GOOD-Export; die Daten bleiben in seinem Browser.
+
+- **Code ändern:** einfach `git push` – der Workflow `.github/workflows/deploy.yml` baut die Seite neu (ca. 1–2 Minuten).
+- **Nach einem Game-Patch:** auf GitHub → *Actions* → *Deploy to GitHub Pages* → *Run workflow* (Häkchen „Refresh data“).
+  Dann werden die Daten frisch von lunaris.moe und KQM geladen. Bei normalen Pushes wird die letzte Kopie aus dem Cache verwendet.
+
 ## Aufbau der Seite
 
 | Reiter | Inhalt |

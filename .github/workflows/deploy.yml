@@ -1,0 +1,77 @@
+# Builds the site and publishes it on GitHub Pages.
+#
+# - Every push to main: rebuilds the code and reuses the cached game/guide data.
+# - "Run workflow" button (Actions tab) with "Refresh data" ticked: downloads fresh data
+#   from lunaris.moe and keqingmains.com first – use this after a game patch.
+#   The data is also downloaded automatically if there is no cached copy yet.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      refresh_data:
+        description: "Download fresh data from lunaris.moe and keqingmains.com"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Imported data is not in the repository; keep the last download in the Actions cache
+      - name: Restore cached data
+        id: data-cache
+        if: ${{ !inputs.refresh_data }}
+        uses: actions/cache/restore@v4
+        with:
+          path: public/data
+          key: game-data-${{ github.run_id }}
+          restore-keys: game-data-
+
+      - name: Download data (lunaris.moe + KQM)
+        if: ${{ inputs.refresh_data || steps.data-cache.outputs.cache-matched-key == '' }}
+        run: npm run data:all
+
+      - name: Save data to cache
+        if: ${{ inputs.refresh_data || steps.data-cache.outputs.cache-matched-key == '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: public/data
+          key: game-data-${{ github.run_id }}
+
+      - run: npm test
+      - run: npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
