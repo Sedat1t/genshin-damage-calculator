@@ -66,8 +66,18 @@ export function parseGood(text: string): GoodData {
   if (!g || typeof g !== "object" || g.format !== "GOOD") {
     throw new Error('Not a GOOD export: the field "format": "GOOD" is missing.');
   }
-  g.artifacts = (g.artifacts ?? []).map((a, i) => ({ ...a, id: a.id ?? `a${i}`, substats: (a.substats ?? []).filter((s) => s.key) }));
-  g.weapons = (g.weapons ?? []).map((w, i) => ({ ...w, id: w.id ?? `w${i}` }));
+  // Ids must be unique strings: exporters often write numbers, but <select> and saved builds use strings
+  const uniqueIds = <T extends { id?: string | number }>(list: T[], prefix: string) => {
+    const seen = new Set<string>();
+    return list.map((x, i) => {
+      let id = x.id === undefined || x.id === null || x.id === "" ? `${prefix}${i}` : String(x.id);
+      if (seen.has(id)) id = `${id}_${i}`;
+      seen.add(id);
+      return { ...x, id };
+    });
+  };
+  g.artifacts = uniqueIds(g.artifacts ?? [], "a").map((a) => ({ ...a, substats: (a.substats ?? []).filter((s) => s.key) }));
+  g.weapons = uniqueIds(g.weapons ?? [], "w");
   g.characters = g.characters ?? [];
   return g;
 }

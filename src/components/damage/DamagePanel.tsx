@@ -106,7 +106,7 @@ export function DamagePanel({
               <tbody>
                 {list.map(({ row, element, total, perHit }) => (
                   <tr key={row.id} className={reaction !== "none" && !total.reactionApplied ? "dim" : ""}>
-                    <td title={`Multiplikator: ${row.raw}`}>
+                    <td title={`Multiplier: ${row.raw}`}>
                       {row.label}
                       {row.hits.length > 1 && <small className="muted"> · {row.hits.length} hits</small>}
                       {row.note && <small className="hint"> · {row.note}</small>}

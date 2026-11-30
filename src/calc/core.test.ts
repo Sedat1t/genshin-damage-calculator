@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseExpression } from "./talentMultipliers";
 import { defMultiplier, resMultiplier, hitDamage, ampMultiplier } from "./damageFormula";
 import { parseStatText } from "./setAndWeaponEffects";
-import { toGoodKey } from "../sources/goodFormat";
+import { parseGood, toGoodKey } from "../sources/goodFormat";
 import { mainStatValue } from "../model/statKeys";
 
 describe("parseExpression", () => {
@@ -78,6 +78,17 @@ describe("Base DMG Multiplier (KQM)", () => {
     expect(boosted / plain).toBeCloseTo(1.5);
     // (1000 × 1.5 + 500) vs 1000
     expect(withFlat / plain).toBeCloseTo(2);
+  });
+});
+
+describe("GOOD import", () => {
+  it("turns numeric and duplicate ids into unique strings", () => {
+    const art = { setKey: "GoldenTroupe", slotKey: "sands", level: 20, rarity: 5, mainStatKey: "hp_", location: "", substats: [] };
+    const g = parseGood(JSON.stringify({ format: "GOOD", version: 2, source: "t", artifacts: [{ ...art, id: 7 }, { ...art, id: 7 }, { ...art }] }));
+    const ids = g.artifacts!.map((a) => a.id);
+    expect(ids.every((id) => typeof id === "string")).toBe(true);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids[0]).toBe("7");
   });
 });
 

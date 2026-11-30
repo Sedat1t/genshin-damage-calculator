@@ -20,3 +20,34 @@ button.small { font-size: 12px; padding: 2px 8px; }
 .artfilters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 4px; }
 .artfilters .chips { margin: 0; }
 .artfilters .check { margin: 0; }
+
+/* Artifact slots + picker */
+.artslots { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.artslot { display: flex; flex-direction: column; gap: 6px; }
+.artslot.picking .artcard { outline: 2px solid var(--accent); }
+.slothead { display: flex; align-items: center; justify-content: space-between; }
+.artcard {
+  display: flex; flex-direction: column; gap: 2px; text-align: left; width: 100%;
+  background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 12px;
+}
+.artcard:disabled { cursor: default; opacity: 1; }
+.artcard:not(:disabled):hover { border-color: var(--accent); }
+.artcard.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.artcard.empty { align-items: center; justify-content: center; min-height: 120px; }
+.artcard .arthead { display: flex; gap: 6px; align-items: center; margin-bottom: 2px; }
+.artcard .arthead img { width: 32px; height: 32px; }
+.artname { display: flex; flex-direction: column; min-width: 0; }
+.artname b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artcard .main { display: flex; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 3px; margin-bottom: 2px; font-size: 13px; }
+.artcard .sub { display: flex; justify-content: space-between; color: var(--muted); }
+.artcard .sub span { color: var(--text); }
+.artcard .sub.hl, .artcard .sub.hl span { color: var(--accent); font-weight: 600; }
+.artcard .cv { margin-top: 3px; font-size: 11px; color: #c9a35a; text-align: right; }
+.artpicker { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.pickhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pickhead h3 { margin: 0; }
+.pickfilters { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; margin: 8px 0 4px; }
+@media (max-width: 700px) { .pickfilters { grid-template-columns: 1fr; } }
+.filterrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.filterrow .chips { margin: 4px 0; }
+.artgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-top: 8px; }

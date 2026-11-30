@@ -43,7 +43,8 @@ export function evaluateBuild(
   artifactsById: Map<string, GoodArtifact>,
 ): BuildResult {
   const weapon = data.weapons.find((w) => w.id === b.weaponId);
-  const arts = SLOTS.map((s) => b.artifacts[s] && artifactsById.get(b.artifacts[s]!)).filter(Boolean) as GoodArtifact[];
+  // String(): builds saved by older versions may contain numeric ids
+  const arts = SLOTS.map((s) => b.artifacts[s] != null && artifactsById.get(String(b.artifacts[s]))).filter(Boolean) as GoodArtifact[];
 
   const parts: Stats[] = [characterBase(char, b.level, b.ascension)];
   if (weapon) parts.push(weaponBase(weapon, b.weaponLevel, b.weaponAscension));
