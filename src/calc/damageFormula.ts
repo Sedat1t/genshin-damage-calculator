@@ -206,7 +206,9 @@ export function transformativeDamage(def: TransformativeDef, ctx: { stats: Stats
   const lm = levelMultiplier(ctx.charLevel).value;
   const element = def.element === "swirl" ? ctx.swirlElement : def.element;
   const resMult = resMultiplier(enemyRes(s, ctx.enemy, element));
-  const nonCrit = def.coef * lm * (1 + emBonus + (s[`${def.key}_dmg_`] ?? 0) / 100) * resMult;
+  // flat bonus (e.g. Lauma's Pale Hymn: +X% of her EM per hit) is added before RES
+  const flat = s[`${def.key}_dmgInc`] ?? 0;
+  const nonCrit = (def.coef * lm * (1 + emBonus + (s[`${def.key}_dmg_`] ?? 0) / 100) + flat) * resMult;
   const critRate = def.canCrit ? Math.max(0, Math.min(100, s.critRate_ ?? 0)) : 0;
   const critDmg = def.canCrit ? s.critDMG_ ?? 0 : 0;
   return {

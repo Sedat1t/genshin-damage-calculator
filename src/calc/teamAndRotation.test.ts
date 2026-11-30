@@ -4,7 +4,7 @@ import type { CharacterData, GameData } from "../model/types";
 import { buildIndex, ascensionForLevel } from "../sources/goodFormat";
 import { evaluateTeam, EMPTY_TEAM } from "./teamBuffs";
 import { computeRotation, memberRows } from "./rotation";
-import { DEFAULT_ENEMY } from "./damageFormula";
+import { DEFAULT_ENEMY, TRANSFORMATIVE, transformativeDamage } from "./damageFormula";
 import type { BuildState } from "./evaluateBuild";
 
 const read = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, "utf8"));
@@ -68,6 +68,20 @@ describe("Team", () => {
       expect(c.stats.find((r) => r[0] === 90)?.[3]).toBeGreaterThan(0);
       expect(memberRows({ slot: 0, char: c, build: def(c) } as never).length).toBeGreaterThan(0);
     }
+  });
+
+  it("Lauma: Pale Hymn erhöht Bloom/Hyperbloom flach, Fertigkeit senkt Dendro/Hydro-RES", () => {
+    const team = evaluateTeam({ ...EMPTY_TEAM, members: [byName("Nahida").id, byName("Lauma").id, null, null] }, {}, def, data, index, new Map());
+    const nahida = team[0];
+    const pale = nahida.teamEffects.find((e) => e.sourceName === "Lauma" && e.stats.bloom_dmgInc)!;
+    const laumaEm = team[1].result.ownStats.eleMas;
+    expect(pale.stats.bloom_dmgInc).toBeCloseTo(laumaEm * 4.9997, 0);
+    expect(nahida.result.stats.dendro_res_).toBe(25);
+    const bloom = TRANSFORMATIVE.find((d) => d.key === "bloom")!;
+    const ctx = { charLevel: 90, enemy: DEFAULT_ENEMY, swirlElement: "pyro" as const };
+    const withBuff = transformativeDamage(bloom, { ...ctx, stats: nahida.result.stats }).nonCrit;
+    const without = transformativeDamage(bloom, { ...ctx, stats: { ...nahida.result.stats, bloom_dmgInc: 0 } }).nonCrit;
+    expect(withBuff).toBeGreaterThan(without);
   });
 
   it("Gegnerdaten enthalten RES und HP", () => {

@@ -168,6 +168,20 @@ const SUPPORTS: Record<string, (c: SupportCtx) => SupportEffect[]> = {
       { key: "a1", includeSelf: false, defaultOn: false, stats: { eleMas: 50 }, label: "Swirl of matching element: EM +50" },
     ];
   },
+  Lauma: (c): SupportEffect[] => {
+    const em = c.ownerStats.eleMas ?? 0;
+    const ratio = pct(c.mv("burst", /Bloom, Hyperbloom, and Burgeon DMG Increase/i), 499.97);
+    const flat = (ratio / 100) * em;
+    const shred = pct(c.mv("skill", /Elemental RES Decrease/i), 25);
+    return [
+      {
+        key: "q", includeSelf: true, defaultOn: true,
+        stats: { bloom_dmgInc: flat, hyperbloom_dmgInc: flat, burgeon_dmgInc: flat },
+        label: `Burst (Pale Hymn): Bloom/Hyperbloom/Burgeon +${Math.round(flat)} DMG per hit (${ratio}% of ${Math.round(em)} EM)`,
+      },
+      { key: "e", includeSelf: true, defaultOn: true, stats: { dendro_res_: shred, hydro_res_: shred }, label: `Skill: enemy Dendro/Hydro RES −${shred}%` },
+    ];
+  },
   Nahida: () => [{
     key: "q", includeSelf: true, defaultOn: true, stats: {}, label: "Shrine of Maya: EM + 25% of the highest party EM (max 250)",
     // Wert wird in evaluateTeam aus der höchsten Team-EM berechnet

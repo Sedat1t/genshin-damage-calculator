@@ -8,6 +8,8 @@ import {
   type AmpReaction, type Enemy,
 } from "../../calc/damageFormula";
 import { ELEMENT_COLORS, ELEMENT_LABELS } from "../../model/statKeys";
+import { hasSupportKit } from "../../calc/teamBuffs";
+import { Info } from "../common/Info";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
@@ -70,7 +72,22 @@ export function DamagePanel({
 
       {(["normal", "skill", "burst"] as const).map((t) => {
         const list = computed.filter((c) => c.row.talent === t);
-        if (!list.length) return null;
+        if (!char.skills[t]) return null;
+        if (!list.length) {
+          // e.g. Lauma's Burst: a pure buff without own damage values
+          return (
+            <div key={t} className="talent">
+              <h3>
+                {TALENT_LABELS[t]} <span className="muted">· {char.skills[t]?.name} · Lv. {levels[t]}</span>
+              </h3>
+              <p className="muted small">
+                No direct damage – this talent is a buff.{" "}
+                {hasSupportKit(char) ? "Its effect is applied under Build → Buffs & effects → Team buffs." : "Add its effect under Build → Buffs & effects → Custom buffs."}
+                <Info text={char.skills[t]!.description.replace(/\{LINK#[^}]*\}|\{\/LINK\}/g, "").slice(0, 600)} />
+              </p>
+            </div>
+          );
+        }
         return (
           <div key={t} className="talent">
             <h3>

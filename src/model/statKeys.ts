@@ -89,6 +89,9 @@ export const STAT_LABELS: Record<string, string> = {
   hyperbloom_dmg_: "Hyperbloom bonus",
   burgeon_dmg_: "Burgeon bonus",
   lunarcharged_dmg_: "Lunar-Charged bonus",
+  bloom_dmgInc: "Flat Bloom DMG",
+  hyperbloom_dmgInc: "Flat Hyperbloom DMG",
+  burgeon_dmgInc: "Flat Burgeon DMG",
 };
 for (const e of ["physical", "anemo", "geo", "electro", "dendro", "hydro", "pyro", "cryo"]) {
   const name = e[0].toUpperCase() + e.slice(1);
